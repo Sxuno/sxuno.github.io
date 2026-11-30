@@ -120,7 +120,7 @@
 			LOG_LENGTH = 1
 
 			const onnx = (function() {
-				const data_type = {0: 'UNDEFINED', 1: 'FLOAT', 2: 'UINT8', 3: 'INT8', 4: 'UINT16', 5: 'INT16', 6: 'INT32', 7: 'INT64', 9: 'BOOL', 10: 'FLOAT16', 11: 'DOUBLE'}
+				const data_type = {0: 'UNDEFINED', 1: 'FLOAT32', 2: 'UINT8', 3: 'INT8', 4: 'UINT16', 5: 'INT16', 6: 'INT32', 7: 'INT64', 9: 'BOOL', 10: 'FLOAT16', 11: 'DOUBLE'}
 				const att_type = {0: 'UNDEFINED', 1: 'FLOAT', 2:'INT', 3:'STRING', 4:'TENSOR', 5:'GRAPH', 6:'FLOATS', 7:'INTS', 8:'STRINGS', 9:'TENSORS', 10:'GRAPHS', 11:'SPARSE_TENSOR', 12:'SPARS_TENSORS', 13:'TYPE_PROTO', 14:'TYPE_PROTOS'}
 				const data_loc = {0: 'DEFAULT', 1:'EXTERNAL'}
 				function read(buffer) {
@@ -246,9 +246,13 @@
 										break
 									}
 									case 5 : {
+										let version = BigInt(value)
+										let major = Number((version >> 48n) & 0xFFFFn)
+										let minor = Number((version >> 32n) & 0xFFFFn)
+										let patch = Number(version & 0xFFFFFFFFn)
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model model_version'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel_version\n${value}`
+										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel_version\n${major}.${minor}.${patch}`
 										document.querySelector('.model').appendChild(leafnode)
 										cursor = end
 										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
@@ -928,12 +932,12 @@
 					let bytes
 
 					if(!STREAM) {
-						response = await fetch('./download/sfr-bundle.onnx')
+						response = await fetch('./download/sfr-model.onnx')
 						buffer = await response.arrayBuffer()
 						bytes = new Uint8Array(buffer)
 					}
 					if (STREAM) {
-						response = await fetch('./download/sfr-bundle.onnx')
+						response = await fetch('./download/sfr-model.onnx')
 						// START WORKER && RINGBUFFERPOOL
 						buffer = response.body.getReader()
 						while (true) {
