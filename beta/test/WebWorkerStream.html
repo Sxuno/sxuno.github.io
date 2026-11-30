@@ -1,16 +1,21 @@
 <script src = './ONNXWeightBuffer.js'></script>
 <style>:root {color-scheme: dark;}</style>
+<input type = 'file' accept = '.onnx' />
 <button>select</button>
 <div id = 'stats'>
-	<div class = 'input'></div>
+	<div class = 'input' ></div>
 	<div class = 'renderer'></div>
 </div>
 <canvas></canvas>
 <script>
-	test = new ONNXWeightBuffer
-	buffer = new Uint8Array(12).fill(0)
-	test.src = buffer
-	test.weights.get()
+	let weights
+	let input = document.querySelector('input[type=file]')
+	input.onchange = async() => {
+		let buffer = await input.files[0].arrayBuffer()
+		let bytes = new Uint8Array(buffer)
+		weights = new ONNXWeightBuffer
+		weights.src = bytes
+	}
 </script>
 <script>
 	let _eventdispatcher = new EventTarget // placeholder
