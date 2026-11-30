@@ -250,9 +250,10 @@
 										let major = Number((version >> 48n) & 0xFFFFn)
 										let minor = Number((version >> 32n) & 0xFFFFn)
 										let patch = Number(version & 0xFFFFFFFFn)
+										if(major > 0 || minor > 0) {version = `${major}.${minor}.${patch}`}
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model model_version'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel_version\n${major}.${minor}.${patch}`
+										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel_version\n${version}`
 										document.querySelector('.model').appendChild(leafnode)
 										cursor = end
 										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
