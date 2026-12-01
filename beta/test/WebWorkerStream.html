@@ -1,12 +1,27 @@
 <script src = './ONNXWeightBuffer.js'></script>
-<style>:root {color-scheme: dark;}</style>
-<input type = 'file' accept = '.onnx' />
-<button>select</button>
-<div id = 'stats'>
-	<div class = 'input' ></div>
-	<div class = 'renderer'></div>
-</div>
-<canvas></canvas>
+<link rel = 'stylesheet' href = './../../beta/style.css'>
+<link rel = 'stylesheet' href = './../../theme/default/media.css'>
+<style>
+	:root {--aspect-width: 1080px}
+	button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
+	.viewbox {position: relative; width: var(--aspect-width); height: calc(var(--aspect-width) * 0.5625);margin: 10px auto 0px;}
+	.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);}
+	.configuration {height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
+</style>
+<section class = 'configuration'>
+	<input type = 'file' accept = '.onnx' />
+	<button>select source</button>
+</section>
+<section class = 'viewbox'>
+	<div class = 'stats'>
+		<div class = 'input' ></div>
+		<div class = 'renderer'></div>
+	</div>
+	<div class = 'renderer'>
+		<canvas></canvas>
+	</div>	
+</section>
+
 <script>
 	let weights
 	let input = document.querySelector('input[type=file]')
@@ -22,14 +37,17 @@
 	// context
 	let canvas = document.querySelector('canvas')
 	let ctx = canvas.getContext('2d')
-	canvas.width = 800
-	canvas.height = 600
+	let dpr = window.devicePixelRatio ?? 1
+	canvas.width = 1080
+	canvas.height = canvas.width * (9/16)
+
 	// resolution matching
 	let scale
 	let renderWidth
 	let renderHeight
 	let offsetX
 	let offsetY
+	
 	// stats 
 	// framebudgetpercentage = ( renderer.frametime / input.framedelta ) * 100
 	let STATS = new Object()
@@ -39,8 +57,8 @@
 	STATS.renderer.delta = null
 	// profiler
 	let profiler = new Object()
-	profiler.input = document.querySelector('#stats .input')
-	profiler.renderer = document.querySelector('#stats .renderer')
+	profiler.input = document.querySelector('.stats .input')
+	profiler.renderer = document.querySelector('.stats .renderer')
 	function inputprofiler() {
 		let now = performance.now()
 		STATS.input.framedelta = now - STATS.input.delta
