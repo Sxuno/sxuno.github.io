@@ -14,7 +14,7 @@
 		<link rel = 'icon' type = 'image/x-icon' href = './../../media/icon/worksample.svg'>
 
 		<!-- <link rel = 'stylesheet' href = './../../theme/default/style.css'> -->
-		 <link rel = 'stylesheet' href = './../../beta/style.css'>
+		<link rel = 'stylesheet' href = './../../beta/style.css'>
 		<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 
 		<script src = './../../system/framework.js'></script>
@@ -84,12 +84,9 @@
             </section>
         </main>
 		<script> /* NOTES
-			notes bit logic :
-			BASE 2
-
-			Value:     64  32  16   8   4   2   1
-			Bits:       0   0   0   0   1   0   1
-
+			Bit logic BASE 2:
+				Value      64  32  16   8   4   2   1
+				Bits        0   0   0   0   1   0   1
 			• 0000001 = 1
 			• 0000010 = 2
 			• 0000011 = 2 + 1 = 3
@@ -105,15 +102,13 @@
 				5	FIXED32
 			
 			Protos:
-
 				https://onnx.ai/onnx/api/classes.html // TODO : use official names for schematic implementation
-
 			*/
 		</script>
 		<script> // onnx protobuffer // planned usage :: new onnx.protobuffer({mode: weights, tree: none})
 			// FLAGS
-			DEBUG = 1
-			LOG = 1
+			DEBUG = 0
+			LOG = 0
 			LOG_TREE = 0
 			LOG_BYTE = 0
 			LOG_CURSOR = 0
@@ -135,6 +130,10 @@
 					parentnode.textContent = `model :: size ${tri[0].size} bytes`
 					document.querySelector('#preview div').appendChild(parentnode)
 
+					function messageinfo(tri, depth, index, cursor, wire, proto, size, end, length) { // temporär solution : TODO: move namespace allocations beforehand, but first reduce overall line count
+						return `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\n`
+					}
+					
 					for (let index = 0; index < buffer.length; index++) {
 						let cursor = index
 						let start = index // note : as payload identificator?
@@ -156,7 +155,6 @@
 						cursor++
 						switch(wire) {
 							case 0 : {
-								// start += length
 								msb = buffer[cursor] >>> 0b00000111
 								value = buffer[cursor] & 0b01111111
 								for(let offset = 1; offset <= msb; offset++) {
@@ -220,29 +218,32 @@
 								switch(proto) {
 									case 1 : {
 										let leafnode = document.createElement('div')
-										leafnode.classList = 'model ir_version'											
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nir_version\n${value}`
+										leafnode.classList = 'model ir_version'
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `ir_version\n${value}`
+										leafnode.textContent = text
 										document.querySelector('.model').appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 2 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model producer_name'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nprducer_name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `prducer_name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										document.querySelector('.model').appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 3 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model producer_version'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nprducer_version\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `prducer_version\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										document.querySelector('.model').appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 5 : {
@@ -251,34 +252,33 @@
 										let minor = Number((version >> 32n) & 0xFFFFn)
 										let patch = Number(version & 0xFFFFFFFFn)
 										if(major > 0 || minor > 0) {version = `${major}.${minor}.${patch}`}
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `model_version\n${version}`
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model model_version'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel_version\n${version}`
+										leafnode.textContent = text
 										document.querySelector('.model').appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 7 : {
 										tri.push({leaf : 'graph', size : size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model graph'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel graph`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `model graph`
+										leafnode.textContent = text
 										document.querySelector('.model').appendChild(leafnode)
-										
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 8 : {
 										tri.push({leaf : 'operatorset', size : size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'model operatorset'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nmodel operatorset`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `model operatorset`
+										leafnode.textContent = text
 										document.querySelector('.model').appendChild(leafnode)
-										// cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 								}
@@ -288,79 +288,73 @@
 								switch(proto) {
 									case 1 : {
 										tri.push({leaf : 'node', size : size})
-
 										let html = document.querySelectorAll('.model.graph')
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'graph node'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph node`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph node`
+										leafnode.textContent = text
 										html[html.length-1].appendChild(leafnode)
-										// cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 2 : {
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node graph_name'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph_name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph_name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										document.querySelector('.graph').appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 5 : {
 										tri.push({leaf : 'tensor', size : size})
-										
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'graph tensor'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph initializer_tensorProto`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph initializer_tensorProto`
+										leafnode.textContent = text
 										document.querySelector('.graph').appendChild(leafnode)
-										
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 11 : {
 										tri.push({leaf: 'valueinfo', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'graph valueinfo input'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph input`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph input`
+										leafnode.textContent = text
 										document.querySelector('.graph').appendChild(leafnode)
-										
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 12 : {
 										tri.push({leaf: 'valueinfo', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'graph valueinfo output'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph output`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph output`
+										leafnode.textContent = text
 										document.querySelector('.graph').appendChild(leafnode)
-										
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 13 : {
 										tri.push({leaf: 'valueinfo', size: size})
-										
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'graph valueinfo'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph valueinfo`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph valueinfo`
+										leafnode.textContent = text
 										document.querySelector('.graph').appendChild(leafnode)
-										// cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 16 : {
 										tri.push({leaf : 'stringstringentry', size : size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'graph metadata_props'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ngraph metadata_props`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `graph metadata_props`
+										leafnode.textContent = text
 										document.querySelector('.graph').appendChild(leafnode)
-										// cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 								}
@@ -369,70 +363,69 @@
 							case 'node' : {
 								switch(proto) {
 									case 1 : {
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node input'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode input\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node input\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.node')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 2 : {
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node output'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode output\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node output\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.node')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 3 : {
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node name'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.node')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 4 : {
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node op_type'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode op_type\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node op_type\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.node')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 5 : {
 										tri.push({leaf : 'attribute', size : size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node attribute'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode attribute`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node attribute`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.node')
 										html[html.length-1].appendChild(leafnode)
-										// cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 7 : {
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node domain'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode domain\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node domain\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.node')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 9 : {
@@ -441,12 +434,12 @@
 										if (tri[tri.length-1].leaf === 'graph') {html = document.querySelectorAll('.graph')}
 										if (tri[tri.length-1].leaf === 'model') {html = document.querySelectorAll('.model')}
 										tri.push({leaf : 'stringstringentry', size : size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node metadata_props'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nnode metadata_props`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `node metadata_props`
+										leafnode.textContent = text
 										html[html.length-1].appendChild(leafnode)
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 									}
 								}
 								break
@@ -456,66 +449,70 @@
 									case 1 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensor'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ndims\n${value}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `dims\n${value}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.tensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 2 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensor data_type'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ndata_type\n${value} ${data_type[value]}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `data_type\n${value} ${data_type[value]}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.tensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 8 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nname\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.tensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 9 : {
-										// TODO: swap data op with payload start end // current model FP16 change to packedFP8
-										let raw
+										let raw // TODO: swap data op with payload start end // current FP32 
 										raw = buffer.slice(index+length-size, end+1)
 										raw = new Float32Array(raw.buffer, 0, raw.length / 4)
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensor raw_data'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nraw_data\n${raw ? raw : 'error'}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `raw_data\n${raw ? raw : 'error'}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.tensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 13 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nexternal_data\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `external_data\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.tensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 									case 14 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'node'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ndata_location\n${value} ${data_loc[value]}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `data_location\n${value} ${data_loc[value]}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.tensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
-										if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 										break
 									}
 								}
@@ -526,15 +523,9 @@
 									case 1 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'attribute'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nattribute name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 2 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = 'a2'
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `attribute name\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.node.attribute')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -543,7 +534,9 @@
 									case 3 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'attribute'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nattribute int64\n${value}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `attribute int64\n${value}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.node.attribute')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -551,31 +544,9 @@
 									}
 									case 4 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nattribute string\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 5 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = 'a5'
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 6 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = 'a6'
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 7 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = 'a7'
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `attribute string\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.node.attribute')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -584,55 +555,9 @@
 									case 8 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'attribute'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nattribute ints\n${value}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 9 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 10 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 11 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 13 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 14 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 15 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `attribute ints\n${value}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.node.attribute')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -640,33 +565,16 @@
 									}
 									case 20 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nattribute type enum\n${value} ${att_type[value]}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `attribute type enum\n${value} ${att_type[value]}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.node.attribute')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
 										break
 									}
-									case 21 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 22 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
-										cursor = end
-										break
-									}
-									case 23 : { // not found in output
-										let leafnode = document.createElement('div')
-										leafnode.textContent = `a${proto}`
-										let html = document.querySelectorAll('.node.attribute')
-										html[html.length-1].appendChild(leafnode)
+									default : {
+										console.error(`case ${proto} not handled`)
 										cursor = end
 										break
 									}
@@ -677,7 +585,9 @@
 								switch(proto) {
 									case 1 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nvalueinfo\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `valueinfo\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.valueinfo')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -685,18 +595,20 @@
 									}
 									case 2 : {
 										tri.push({leaf: 'typeproto', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'typeproto'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nvalueinfo`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `valueinfo`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.valueinfo')
 										html[html.length-1].appendChild(leafnode)
-										// cursor = end
 										break
 									}
 									case 3 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nvalueinfo\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `valueinfo\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.valueinfo')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -704,13 +616,13 @@
 									}
 									case 4 : {
 										tri.push({leaf: 'stringstringentry', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'valueinfo metadata_props'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nvalueinfo`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `valueinfo`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.graph.valueinfo')
 										html[html.length-1].appendChild(leafnode)
-										// cursor = end
 										break
 									}
 								}
@@ -720,7 +632,9 @@
 								switch(proto) {
 									case 1 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ndomain\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `domain\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.model.operatorset')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -728,7 +642,9 @@
 									}
 									case 2 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nversion\n${value}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `version\n${value}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.model.operatorset')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -741,7 +657,9 @@
 								switch(proto) {
 									case 1 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nkey\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `key\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.metadata_props')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -749,7 +667,9 @@
 									}
 									case 2 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nvalue\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `value\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.metadata_props')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -762,49 +682,38 @@
 								switch(proto) {
 									case 1 : {
 										tri.push({leaf: 'typeprototensor', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'typeprototensor'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ntensor_type`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `tensor_type`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.typeproto')
 										html[html.length-1].appendChild(leafnode)
 										break
 									}
 									case 4 : {
 										tri.push({leaf: 'typeprotosequence', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'typeprototensor'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nsequence_type`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `sequence_type`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.typeproto')
 										html[html.length-1].appendChild(leafnode)
-										break
-									}
-									case 5 : {
-										console.error(`case ${proto} missing`)
-										cursor = end
 										break
 									}
 									case 6 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ndenotation\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `denotation\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.typeproto')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
 										break
 									}
-									case 7 : {
-										console.error(`case ${proto} missing`)
-										cursor = end
-										break
-									}
-									case 8 : {
-										console.error(`case ${proto} missing`)
-										cursor = end
-										break
-									}
-									case 9 : {
-										console.error(`case ${proto} missing`)
+									default : {
+										console.error(`case ${proto} not handled`)
 										cursor = end
 										break
 									}
@@ -815,7 +724,9 @@
 								switch(proto) {
 									case 1 : {
 										let leafnode = document.createElement('div')
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\nelem_type\n${data_type[value]}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `elem_type\n${data_type[value]}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.typeprototensor')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -823,10 +734,11 @@
 									}
 									case 2 : {
 										tri.push({leaf: 'tensorshape', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensorshape'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ntypeprototensor`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `typeprototensor`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.typeproto')
 										html[html.length-1].appendChild(leafnode)
 										break
@@ -837,7 +749,7 @@
 							case 'typeprotosequence': {
 								switch(proto) {
 									case 1 : {
-										console.error(`case ${proto} missing`)
+										console.error(`case ${proto} not handled`)
 										cursor = end
 										break
 									}
@@ -848,10 +760,11 @@
 								switch(proto) {
 									case 1 : {
 										tri.push({leaf: 'tensorshapedimension', size: size})
-
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensorshapedimension'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ntensorshape`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `tensorshape`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.tensorshape')
 										html[html.length-1].appendChild(leafnode)
 										break
@@ -864,7 +777,9 @@
 									case 1 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensorshapedimension'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ntensorshapedimension\n${value}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `tensorshapedimension\n${value}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.tensorshapedimension')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -873,7 +788,9 @@
 									case 2 : {
 										let leafnode = document.createElement('div')
 										leafnode.classList = 'tensorshapedimension'
-										leafnode.textContent = `message @ ${index} bytelength ${length} :: tag : wire ${wire} type ${tri[depth-1].leaf}_proto ${proto} :: payload @ ${cursor} - ${end} : size ${size}\ntensorshapedimension\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										let text = DEBUG ? messageinfo(tri,depth,index,cursor,wire,proto,size,end,length) : new String
+										text += `tensorshapedimension\n${new TextDecoder().decode(buffer.subarray(cursor+1, end+1))}`
+										leafnode.textContent = text
 										let html = document.querySelectorAll('.tensorshapedimension')
 										html[html.length-1].appendChild(leafnode)
 										cursor = end
@@ -882,22 +799,8 @@
 								}
 								break
 							}
-							case 'new': {
-								switch(proto) {
-									case 1 : {
-										cursor = end
-										break
-									}
-									case 1 : {
-										cursor = end
-										break
-									}
-								}
-								break
-							}
 						}
 						if(LOG){console.log(`${index} :: ${buffer[index].toString(2).padStart(8, '0')} cursor ${cursor}\ntag :: msb ${continues} ${tri[depth-1].leaf}_proto ${proto} wire ${wire} \nmessage :: msb ${msb} size ${size} length ${length} end ${end}`)}
-
 						if(depth < tri.length) {
 							for(let i = 0; i < depth; i++) {
 								if(LOG_TREE){console.warn(`${tri[i].leaf} size ${tri[i].size}`)}
@@ -917,6 +820,7 @@
 								}
 							}
 						}
+						if(LOG_CURSOR){console.info(`cursor move to ${cursor}`)}
 						index = cursor
 					}
 				}
@@ -926,28 +830,9 @@
 		<script> // server context
 			if (window.location.protocol !== 'file:') {		
 				(async function() {
-					STREAM = 0
-
-					let respone 
-					let bits  
-					let bytes
-
-					if(!STREAM) {
-						response = await fetch('./download/sfr-model.onnx')
-						buffer = await response.arrayBuffer()
-						bytes = new Uint8Array(buffer)
-					}
-					if (STREAM) {
-						response = await fetch('./download/sfr-model.onnx')
-						// START WORKER && RINGBUFFERPOOL
-						buffer = response.body.getReader()
-						while (true) {
-							let {value, done} = await buffer.read()
-							if (done) break
-							// CHUNK LOGIC VALIDATION AND PARSING
-							bytes = new Uint8Array(value)
-						}
-					}
+					let respone = await fetch('./download/sfr-model.onnx')
+					let buffer = await response.arrayBuffer()
+					let bytes = new Uint8Array(buffer)
 					onnx.read(bytes)
 				})()
 			}
@@ -965,12 +850,10 @@
 				input.style.paddingBottom = '10px'
 				body.innerHTML = ''
 				body.appendChild(input)
-
 				input.onchange = async() => {
 					let buffer = await input.files[0].arrayBuffer()
 					let bytes = new Uint8Array(buffer)
 					try { body.removeChild(view)} catch {body.appendChild(view)}
-					// view.textContent = new TextDecoder().decode(bytes)
 					onnx.read(bytes)
 				}
 			}
