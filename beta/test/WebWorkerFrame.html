@@ -1,46 +1,100 @@
-<style>
-    input{direction: ltr}
-    input::file-selector-button{position: absolute;right: 0px;}
-</style>
-<input type = 'file' style = 'all: unset;'></input>
+<head>
+	<script src = './ONNXWeightBuffer.js'></script>
+	<link rel = 'stylesheet' href = './../../beta/style.css'>
+	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
+	<style>
+		input{all: unset;direction: ltr; margin: 5px;}
+		input::file-selector-button{position: absolute;right: 0px;}
+		.viewbox {height: calc(1440px * ( 9 / 16));width: 1440px;margin: auto;}
+		.exec {display: flex;}
+		.exec button {padding: 10px; margin: 10px auto;border-radius: 5px;}
+	</style>
+</head>
+<!-- body -->
+ <section class = 'configuration'>
+	<input type = 'file' accept = '.png'></input>
+</section>
+<section class = 'viewbox'></section>
+<section class = 'exec'>
+	<button>reconstruct</button>
+</section>
 <script>
-    let _eventdispatcher = new EventTarget
-    function render() {console.log('render')}
-    _eventdispatcher.addEventListener('DONE', render)
-    async function init(context) {
-        console.log('init')
-        console.log(context.files)
-        let bits = await context.files[0].arrayBuffer()
-        let bytes = new Uint8Array(bits)
-        let blob = new Blob([bytes], {type: 'image/png'})
-        let url = URL.createObjectURL(blob)
-        frame = new Image()
-        frame.onload = () => {
-            console.log('done')
-            try{document.querySelector('canvas').remove()}catch{}
-            let decoder = new OffscreenCanvas(frame.naturalWidth,frame.naturalHeight)
-            canvas = document.createElement('canvas')
-            document.body.append(canvas)
-            canvas.width = 800
-            canvas.height = 600
-            let ctx = canvas.getContext('2d')
-            ctx.clearRect(0,0, 800,600)
-            ctx.drawImage(frame, 0, 0, canvas.width, canvas.height)
-            URL.revokeObjectURL(frame.src)
-            _eventdispatcher.dispatchEvent(new Event('DONE'))
-        }
-        frame.src = url
-        console.log('src')
-    }
+	var ctx = null
+	let size
+	let rendertarget
+	async function init(context) {
 
-    document.querySelector('input').onchange = (event) => init(event.target)
+		let bits = await context.files[0].arrayBuffer()
+		let bytes = new Uint8Array(bits)
 
+		let blob = new Blob([bytes], {type: 'image/png'})
+		let url = URL.createObjectURL(blob)
 
+		frame = new Image()
 
+		frame.onload = () => {
+			let viewbox = document.querySelector('.viewbox')
 
-    /* viewbox.renderer[runtime][type].init( if(_frame === 0) {
-        viewbox.renderer[runtime][type].draw()
-    })
-    */
+			// let decoder = new OffscreenCanvas(frame.naturalWidth,frame.naturalHeight) // why? reminder only?
 
+			rendertarget = document.createElement('canvas')
+			viewbox.append(rendertarget)
+			
+			// calc from client height instead? cause of titelbar
+			size = viewbox.clientWidth
+			rendertarget.width = size
+			rendertarget.height = size * (9/16)
+
+			ctx = rendertarget.getContext('2d')
+
+			ctx.clearRect(0,0, 800,600)
+			ctx.drawImage(frame, 0, 0, rendertarget.width, rendertarget.height)
+			
+			
+
+			URL.revokeObjectURL(frame.src)
+		}
+
+		frame.src = url
+		console.log('set src')
+	}
+
+	function reconstruct(){
+		ctx.clearRect(0,0, size, size*(9/16))
+		if (true) {
+			ctx.drawImage(
+				frame,
+
+				0,
+				0,
+				frame.naturalWidth / 2,
+				frame.naturalHeight,
+
+				0,
+				0, 
+				size/2,
+				size*(9/16)
+			)
+		}
+		if (true) {
+			ctx.filter = 'saturate(0%)'
+			ctx.drawImage(
+				frame,
+
+				frame.naturalWidth/2,
+				0,
+				frame.naturalWidth,
+				frame.naturalHeight, 
+
+				size/2,
+				0,
+				size, 
+				size*(9/16)
+			)
+			ctx.filter = 'none'
+		}
+	}
+
+	document.querySelector('.configuration input').onchange = (event) => init(event.target)
+	document.querySelector('.exec button').onclick = (event) => reconstruct()
 </script>
