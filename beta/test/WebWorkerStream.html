@@ -63,8 +63,12 @@ var profiler = (function(){
 				case CMD.UPDATE:
 					ctx.beginPath()
 					ctx.moveTo(0, buffer[buffer[0]])
+					let offset = buffer[0] 
+					let length = buffer.length+offset
+					let cursor
 					for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
-						ctx.lineTo(i, buffer[i])
+						cursor = (i < buffer.length) ? i : i - buffer.length-1
+						ctx.lineTo(cursor, buffer[cursor])
 					}
 					ctx.stroke()
 					break
@@ -91,10 +95,11 @@ var profiler = (function(){
 <script>
 	/* NOTE: 	rVFC based dosent work due to some sort of signaling missmatch/overhead possible between os and browser 
 	*			can maaayyybe solved with worker. safe frametime window with current solution about <13 ms for 60fps
+	* 			additional testing shows persistent framedrops even with frametime <1ms even though less.
 	*			(see devtool performance snapshot)
-	* 			next test:
-	*			rVFC -> mark frame dirty -> rAF  -> if frame dirty
-	*			and/or replace rVFC with MediaStreamTrackProcessor (requires worker)
+	* 			solution:
+	*			MediaStreamTrackProcessor-> mark frame dirty -> rAF  -> if frame dirty
+	*			(requires worker? only if not 'pipeTo' is used?)
 	*/
 
 	let _eventdispatcher = new EventTarget // placeholder
