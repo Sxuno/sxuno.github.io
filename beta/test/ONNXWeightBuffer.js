@@ -127,7 +127,7 @@ class ONNXWeightBuffer {
 			}
 			index = cursor
 		}
-		// data construction
+		// data construction // output sharedarraybuffer???
 		for(let i = 0; i < weights.length; i++) {    
 			let ns = weights[i].name.split('.')
 			let type = ns[ns.length-1]
@@ -146,3 +146,5 @@ class ONNXWeightBuffer {
 	onload = () => {}
 	onloadeddata = () => {}
 }
+// concept :: output prototree nested && prototree flat? && value start end?
+class ONNXViewBuffer {}

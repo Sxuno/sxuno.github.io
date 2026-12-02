@@ -30,24 +30,71 @@
 		<canvas></canvas>
 	</div>	
 </section>
-
 <script>
-	let weights
+	// defaults
+	let sfr
 	let input = document.querySelector('input[type=file]')
 	input.onchange = async() => {
 		let buffer = await input.files[0].arrayBuffer()
 		let bytes = new Uint8Array(buffer)
-		weights = new ONNXWeightBuffer
-		weights.src = bytes
+		sfr = new ONNXWeightBuffer
+		sfr.src = bytes
 	}
+	let rendertarget = new Object
+	rendertarget['canvas'] = document.querySelector('.renderer canvas')
+	rendertarget['ctx'] = rendertarget.canvas.getContext('2d')
+	rendertarget['size'] = 1080
+	rendertarget.canvas.width = rendertarget.size
+	rendertarget.canvas.height = rendertarget.size * (9/16)
 </script>
+<!-- profiler conept -->
+<script>
+var profiler = (function(){
+	const workerFN = () => {
+		// comand enum
+		const CMD = {INIT: 0,UPDATE: 1}
+		// queue gate
+		let isdirty = null
+		// context
+		let ctx = null
+		let buffer = null // buffer[0] as offset
+		self.onmessage = (msg) => {
+			switch(msg.data.type){
+				case CMD.UPDATE:
+					ctx.beginPath()
+					ctx.moveTo(0, buffer[buffer[0]])
+					for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
+						ctx.lineTo(i, buffer[i])
+					}
+					ctx.stroke()
+					break
+				case CMD.INIT:
+					ctx = msg.data.canvas.getContext('2d')
+					buffer = msg.data.buffer
+					break
+			}
+		}
+	}
+	// worker translation layer
+	const code = `(${workerFN.toString()})()`
+	const blob = new Blob([code], {type: 'application/javascript'})
+	// init
+	const init = function(rendertarget) { // Not working yet should throw error buffer[0] is undefined
+		worker = new Worker(URL.createObjectURL(blob))
+		let offscreen = rendertarget.transferControlToOffscreen()
+		worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
+	}
+	// return {init} // not exposed due to working state
+})()
+</script>
+<!-- rVFC Test -->
 <script>
 	/* NOTE: 	rVFC based dosent work due to some sort of signaling missmatch/overhead possible between os and browser 
-	*			can maaayyybe solved with worker. safe frametime window with current solution about <13 ms
+	*			can maaayyybe solved with worker. safe frametime window with current solution about <13 ms for 60fps
 	*			(see devtool performance snapshot)
 	* 			next test:
-	*			rVFC -> mark frame dirty
-	*			rAF  -> if frame dirty
+	*			rVFC -> mark frame dirty -> rAF  -> if frame dirty
+	*			and/or replace rVFC with MediaStreamTrackProcessor (requires worker)
 	*/
 
 	let _eventdispatcher = new EventTarget // placeholder
@@ -139,5 +186,5 @@
 		stream.src = _display
 	}
 	
-	document.querySelector('button').onclick = (event) => init(event.target)
+	document.querySelector('.configuration button').onclick = (event) => init(event.target)
 </script>
