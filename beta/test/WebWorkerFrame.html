@@ -5,7 +5,9 @@
 	<style>
 		input{all: unset;direction: ltr; margin: 5px;}
 		input::file-selector-button{position: absolute;right: 0px;}
-		.viewbox {height: calc(1440px * ( 9 / 16));width: 1440px;margin: auto;}
+		.viewbox {height: calc(1440px * ( 9 / 16));width: 1440px;margin: auto;position:relative;}
+		.handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((1440px / 2) - 10px); top: calc(((1440px * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
+		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((1440px / 2) - 1px); display: none;}
 		.exec {display: flex;}
 		.exec button {padding: 10px; margin: 10px auto;border-radius: 5px;}
 	</style>
@@ -14,14 +16,47 @@
  <section class = 'configuration'>
 	<input type = 'file' accept = '.png'></input>
 </section>
-<section class = 'viewbox'></section>
+<section class = 'viewbox'>
+	<div class = 'handler'></div>
+	<div class = 'slider'></div>
+</section>
 <section class = 'exec'>
 	<button>reconstruct</button>
 </section>
 <script>
+	/* CONCEPT:
+	*			-> imageData 						
+	*			-> sharedArraybuffer 				
+	*			-> dipatch workerpool 				: simulate shader workgroups
+	*			-> to img blobb 					: simpler canvasmapping
+	*			-> catch saveas and reroute			: bonus on top?
+	*/
+
+	// reminder for img blob creation? // let decoder = new OffscreenCanvas(width, height)
+		
+	// TODO: test comparison slider input lag
+
 	var ctx = null
 	let size
 	let rendertarget
+	// placehodler namespace
+	function setup() {
+		let viewbox = document.querySelector('.viewbox')
+
+		rendertarget = document.createElement('canvas')
+		viewbox.append(rendertarget)
+		
+		// calc from client height instead? cause of titelbar
+		size = viewbox.clientWidth
+		rendertarget.width = size
+		rendertarget.height = size * (9/16)
+
+		ctx = rendertarget.getContext('2d')
+
+		ctx.clearRect(0,0, size,size*(9/16))
+		ctx.drawImage(frame, 0, 0, rendertarget.width, rendertarget.height)
+	}
+
 	async function init(context) {
 
 		let bits = await context.files[0].arrayBuffer()
@@ -31,40 +66,21 @@
 		let url = URL.createObjectURL(blob)
 
 		frame = new Image()
-
-		frame.onload = () => {
-			let viewbox = document.querySelector('.viewbox')
-
-			// let decoder = new OffscreenCanvas(frame.naturalWidth,frame.naturalHeight) // why? reminder only?
-
-			rendertarget = document.createElement('canvas')
-			viewbox.append(rendertarget)
-			
-			// calc from client height instead? cause of titelbar
-			size = viewbox.clientWidth
-			rendertarget.width = size
-			rendertarget.height = size * (9/16)
-
-			ctx = rendertarget.getContext('2d')
-
-			ctx.clearRect(0,0, 800,600)
-			ctx.drawImage(frame, 0, 0, rendertarget.width, rendertarget.height)
-			
-			
-
+		frame.onload = () => {	
 			URL.revokeObjectURL(frame.src)
+			setup()
 		}
-
 		frame.src = url
-		console.log('set src')
 	}
 
-	function reconstruct(){
+	function reconstruct(){ // wrap to use simple fn namespaces like left() right() in privat scope
+		if(!ctx) {return}
+		document.querySelector('.slider').style.display = 'flex'
+		document.querySelector('.handler').style.display = 'flex'
 		ctx.clearRect(0,0, size, size*(9/16))
 		if (true) {
-			ctx.drawImage(
+			ctx.drawImage( // left(img)
 				frame,
-
 				0,
 				0,
 				frame.naturalWidth / 2,
@@ -78,9 +94,8 @@
 		}
 		if (true) {
 			ctx.filter = 'saturate(0%)'
-			ctx.drawImage(
+			ctx.drawImage( // right(img)
 				frame,
-
 				frame.naturalWidth/2,
 				0,
 				frame.naturalWidth,
@@ -94,7 +109,18 @@
 			ctx.filter = 'none'
 		}
 	}
+	function zoom () { // viewbox.controller.zoom() || viewbox.controller.viewport.zoom()
+		// mousewheel
+		// max zoom 3x3 x2 to inspect kpn result?
+	}
+	function move() { // namespace concept see zoom
+		// mousebuttondown 
+		// target slider = viewbox slider move
+		// target viewbox = move image
+	}
 
+	document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
+	document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
 	document.querySelector('.configuration input').onchange = (event) => init(event.target)
 	document.querySelector('.exec button').onclick = (event) => reconstruct()
 </script>
