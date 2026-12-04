@@ -58,6 +58,9 @@ footer nav:nth-child(2) {flex: 0 1 100%; padding: 5px; justify-content: center;}
 footer nav:nth-child(3) {padding: 5px; position: absolute; right:0px; visibility:hidden;}
 footer nav:nth-child(3) button {background-image: url('./../media/logo/webgpu.svg');}
 
+/* overrides */
+.inactive {color: grey !important; pointer-events: none !important; cursor: default !important;}
+
 /* flex classes */
 .flex {display:flex}
 .wrap {flex-direction: wrap;}

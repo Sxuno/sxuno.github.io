@@ -1,4 +1,11 @@
 // version 0.1.0-dev
+
+// CONCEPT : 
+// 				wrap in iife 
+//				rework traversal to reusable flagbased methods
+// 				keep logic privat
+// 				export classes only
+
 class ONNXWeightBuffer {
 	constructor() {}
 	set src(buffer){

@@ -1,5 +1,5 @@
 <head>
-	<script src = './ONNXWeightBuffer.js'></script>
+	<script src = './../ONNXProtoBuffer.js'></script>
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
@@ -24,103 +24,87 @@
 	<button>reconstruct</button>
 </section>
 <script>
-	/* CONCEPT:
-	*			-> imageData 						
-	*			-> sharedArraybuffer 				
-	*			-> dipatch workerpool 				: simulate shader workgroups
-	*			-> to img blobb 					: simpler canvasmapping
-	*			-> catch saveas and reroute			: bonus on top?
-	*/
 
-	// reminder for img blob creation? // let decoder = new OffscreenCanvas(width, height)
+	const viewbox = (function() {
+		// layout
+		let _size
+		// rendertarget
+		let _rt
+		let _ctx
+		let frame
 		
-	// TODO: test comparison slider input lag
-
-	var ctx = null
-	let size
-	let rendertarget
-	// placehodler namespace
-	function setup() {
-		let viewbox = document.querySelector('.viewbox')
-
-		rendertarget = document.createElement('canvas')
-		viewbox.append(rendertarget)
-		
-		// calc from client height instead? cause of titelbar
-		size = viewbox.clientWidth
-		rendertarget.width = size
-		rendertarget.height = size * (9/16)
-
-		ctx = rendertarget.getContext('2d')
-
-		ctx.clearRect(0,0, size,size*(9/16))
-		ctx.drawImage(frame, 0, 0, rendertarget.width, rendertarget.height)
-	}
-
-	async function init(context) {
-
-		let bits = await context.files[0].arrayBuffer()
-		let bytes = new Uint8Array(bits)
-
-		let blob = new Blob([bytes], {type: 'image/png'})
-		let url = URL.createObjectURL(blob)
-
-		frame = new Image()
-		frame.onload = () => {	
-			URL.revokeObjectURL(frame.src)
-			setup()
+		function zoom () { 
+			// mousewheel
+			// max zoom 3x3 x2 to inspect kpn result?
 		}
-		frame.src = url
-	}
-
-	function reconstruct(){ // wrap to use simple fn namespaces like left() right() in privat scope
-		if(!ctx) {return}
-		document.querySelector('.slider').style.display = 'flex'
-		document.querySelector('.handler').style.display = 'flex'
-		ctx.clearRect(0,0, size, size*(9/16))
-		if (true) {
-			ctx.drawImage( // left(img)
-				frame,
-				0,
-				0,
-				frame.naturalWidth / 2,
-				frame.naturalHeight,
-
-				0,
-				0, 
-				size/2,
-				size*(9/16)
+		function move() {
+			// mousebuttondown 
+			// target slider = viewbox slider move
+			// target viewbox = move image
+		}
+		const compare = () => {
+			if(!_ctx) {return}
+			document.querySelector('.slider').style.display = 'flex'
+			document.querySelector('.handler').style.display = 'flex'
+			_ctx.clearRect(0,0, size, size*(9/16))
+			// left
+			_ctx.drawImage(frame,
+				0,0,frame.naturalWidth / 2,frame.naturalHeight,
+				0,0, size/2,size*(9/16)
 			)
-		}
-		if (true) {
-			ctx.filter = 'saturate(0%)'
-			ctx.drawImage( // right(img)
-				frame,
-				frame.naturalWidth/2,
-				0,
-				frame.naturalWidth,
-				frame.naturalHeight, 
-
-				size/2,
-				0,
-				size, 
-				size*(9/16)
+			// right bw
+			_ctx.filter = 'saturate(0%)'
+			_ctx.drawImage(frame,
+				frame.naturalWidth/2,0,frame.naturalWidth,frame.naturalHeight, 
+				size/2,0,size,size*(9/16)
 			)
-			ctx.filter = 'none'
+			_ctx.filter = 'none'
 		}
-	}
-	function zoom () { // viewbox.controller.zoom() || viewbox.controller.viewport.zoom()
-		// mousewheel
-		// max zoom 3x3 x2 to inspect kpn result?
-	}
-	function move() { // namespace concept see zoom
-		// mousebuttondown 
-		// target slider = viewbox slider move
-		// target viewbox = move image
-	}
+		const init = async (context) => {
+			let viewbox = document.querySelector('.viewbox')
+			frame = context
+			_rt = document.createElement('canvas')
+			viewbox.append(_rt)
+			
+			// calc from client height instead? cause of titelbar
+			size = viewbox.clientWidth
+			_rt.width = size
+			_rt.height = size * (9/16)
+
+			_ctx = _rt.getContext('2d')
+			console.log('w')
+			_ctx.clearRect(0,0, size,size*(9/16))
+			_ctx.drawImage(frame, 0, 0, _rt.width, _rt.height)
+		}
+		return {init, compare}
+	})()
+
+	const demo = (function() {
+		let _context = new Object
+		const source = {
+			init : async (context) => {
+				let bits = await context.files[0].arrayBuffer()
+				let bytes = new Uint8Array(bits)
+
+				let blob = new Blob([bytes], {type: 'image/png'})
+				let url = URL.createObjectURL(blob)
+
+				_context.source = new Image()
+				_context.source.onload = () => {
+					URL.revokeObjectURL(_context.source.src)
+					viewbox.init(_context.source) 
+				}
+				_context.source.src = url
+			}
+		}
+		const exec = () => {
+			viewbox.compare()
+		}
+		return {source, exec}
+	})()
 
 	document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
 	document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
-	document.querySelector('.configuration input').onchange = (event) => init(event.target)
-	document.querySelector('.exec button').onclick = (event) => reconstruct()
+	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)
+	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>

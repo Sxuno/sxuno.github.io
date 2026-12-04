@@ -400,7 +400,6 @@ Development note:
 								// video mapping = source.requestVideoFrameCallback()
 								// note: 	may just use method draw, render instead of module renderer ?
 								// 			if navigator.gpu && engine = dispatch render?
-								// question is about doing an sample renderer vs only implement into engine
 							}
 							// execution control module
 							const init = (function() {
@@ -550,16 +549,6 @@ Development note:
 								})()
 								// execution control module
 								const init = (function() {
-									// device feature test sample functions
-									/* copyExternalImageToTexture
-									navigator.gpu?.requestAdapter().then(a => a?.requestDevice()).then(d => {
-										console.log("copyExternalImageToTexture supported:", typeof d?.queue?.copyExternalImageToTexture === "function");
-									}); */
-									/* importExternalTexture
-									navigator.gpu?.requestAdapter().then(a => a?.requestDevice()).then(d => {
-									console.log("importExternalTexture supported:", typeof d?.importExternalTexture === "function");
-									}); */
-
 									// loadhandler
 									async function loadhandler(context) {
 										if (context) {
