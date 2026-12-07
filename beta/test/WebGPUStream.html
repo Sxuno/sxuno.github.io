@@ -1,0 +1,40 @@
+<head>
+    <title>SFR WebGPU STREAM</title>
+    <script src = './../ONNXProtoBuffer.js'></script>
+    <link rel = 'stylesheet' href = './../../beta/style.css'>
+    <link rel = 'stylesheet' href = './../../theme/default/media.css'>
+    <style>
+        :root {--aspect-width: 1080px}
+        button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
+        .viewbox {position: relative; width: var(--aspect-width); height: calc(var(--aspect-width) * 0.5625);margin: 10px auto 0px;}
+        .stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);}
+        .stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
+        .settings {position: absolute; bottom: 5px; right: 5px;}
+        .settings button {width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat;background-position: center; background-size: contain;border-radius: 100%}
+        .settings button:hover {border: unset;}
+        .configuration {height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
+    </style>
+</head>
+<!-- body -->
+<section class = 'configuration'>
+	<input type = 'file' accept = '.onnx' />
+	<button>select source</button>
+</section>
+<section class = 'viewbox'>
+	<div class = 'controller'></div>
+	<div class = 'settings'>
+		<menu></menu>
+		<button></button>
+	</div>
+	<div class = 'stats'>
+		<div class = 'input' ></div>
+		<div class = 'renderer'></div>
+		<button>[x]</button>
+	</div>
+	<div class = 'renderer'>
+		<canvas></canvas>
+	</div>	
+</section>
+<script>
+    // STREAM
+</script>

@@ -1,4 +1,5 @@
 <head>
+	<title>SFR Webworker FRAME</title>
 	<script src = './../ONNXProtoBuffer.js'></script>
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
@@ -6,6 +7,11 @@
 		input{all: unset;direction: ltr; margin: 5px;}
 		input::file-selector-button{position: absolute;right: 0px;}
 		.viewbox {height: calc(1440px * ( 9 / 16));width: 1440px;margin: auto;position:relative;}
+		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);}
+		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
+		.settings {position: absolute; bottom: 5px; right: 5px;}
+		.settings button {width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat;background-position: center; background-size: contain;border-radius: 100%}
+		.settings button:hover {border: unset;}
 		.handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((1440px / 2) - 10px); top: calc(((1440px * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
 		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((1440px / 2) - 1px); display: none;}
 		.exec {display: flex;}
@@ -13,12 +19,23 @@
 	</style>
 </head>
 <!-- body -->
- <section class = 'configuration'>
+<section class = 'configuration'>
 	<input type = 'file' accept = '.png'></input>
 </section>
 <section class = 'viewbox'>
-	<div class = 'handler'></div>
-	<div class = 'slider'></div>
+	<div class = 'comparison'>
+		<div class = 'handler'></div>
+		<div class = 'slider'></div>
+	</div>
+	<div class = 'settings'>
+		<menu></menu>
+		<button></button>
+	</div>
+	<div class = 'stats'>
+		<div class = 'input' ></div>
+		<div class = 'renderer'></div>
+		<button>[x]</button>
+	</div>
 </section>
 <section class = 'exec'>
 	<button>reconstruct</button>
@@ -31,7 +48,7 @@
 		// rendertarget
 		let _rt
 		let _ctx
-		let frame
+		let _source
 		
 		function zoom () { 
 			// mousewheel
@@ -48,21 +65,26 @@
 			document.querySelector('.handler').style.display = 'flex'
 			_ctx.clearRect(0,0, size, size*(9/16))
 			// left
-			_ctx.drawImage(frame,
-				0,0,frame.naturalWidth / 2,frame.naturalHeight,
+			_ctx.drawImage(_source,
+				0,0,_source.naturalWidth / 2,_source.naturalHeight,
 				0,0, size/2,size*(9/16)
 			)
-			// right bw
+			// right :: filter as loading indicator? or spinner?
 			_ctx.filter = 'saturate(0%)'
-			_ctx.drawImage(frame,
-				frame.naturalWidth/2,0,frame.naturalWidth,frame.naturalHeight, 
+			_ctx.drawImage(_source,
+				_source.naturalWidth/2,0,_source.naturalWidth,_source.naturalHeight, 
 				size/2,0,size,size*(9/16)
 			)
 			_ctx.filter = 'none'
 		}
 		const init = async (context) => {
 			let viewbox = document.querySelector('.viewbox')
-			frame = context
+
+			document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
+			document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
+
+			_source = context // lifetime placholder ?
+
 			_rt = document.createElement('canvas')
 			viewbox.append(_rt)
 			
@@ -72,15 +94,15 @@
 			_rt.height = size * (9/16)
 
 			_ctx = _rt.getContext('2d')
-			console.log('w')
 			_ctx.clearRect(0,0, size,size*(9/16))
-			_ctx.drawImage(frame, 0, 0, _rt.width, _rt.height)
+			_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
 		}
+		
+
 		return {init, compare}
 	})()
 
 	const demo = (function() {
-		let _context = new Object
 		const source = {
 			init : async (context) => {
 				let bits = await context.files[0].arrayBuffer()
@@ -89,12 +111,13 @@
 				let blob = new Blob([bytes], {type: 'image/png'})
 				let url = URL.createObjectURL(blob)
 
-				_context.source = new Image()
-				_context.source.onload = () => {
-					URL.revokeObjectURL(_context.source.src)
-					viewbox.init(_context.source) 
+				let source
+				source = new Image()
+				source.onload = () => {
+					URL.revokeObjectURL(source.src)
+					viewbox.init(source) 
 				}
-				_context.source.src = url
+				source.src = url
 			}
 		}
 		const exec = () => {
@@ -103,8 +126,6 @@
 		return {source, exec}
 	})()
 
-	document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
-	document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
 	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>

@@ -1,0 +1,45 @@
+<head>
+    <title>SFR WebGPU FRAME</title>
+    <script src = './../ONNXProtoBuffer.js'></script>
+    <link rel = 'stylesheet' href = './../../beta/style.css'>
+	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
+    <style>
+        input{all: unset;direction: ltr; margin: 5px;}
+        input::file-selector-button{position: absolute;right: 0px;}
+        .viewbox {height: calc(1440px * ( 9 / 16));width: 1440px;margin: auto;position:relative;}
+        .stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);}
+        .stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
+        .settings {position: absolute; bottom: 5px; right: 5px;}
+        .settings button {width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat;background-position: center; background-size: contain;border-radius: 100%}
+        .settings button:hover {border: unset;}
+        .handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((1440px / 2) - 10px); top: calc(((1440px * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
+        .slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((1440px / 2) - 1px); display: none;}
+        .exec {display: flex;}
+        .exec button {padding: 10px; margin: 10px auto;border-radius: 5px;}
+    </style>
+</head>
+<!-- body -->
+<section class = 'configuration'>
+	<input type = 'file' accept = '.png'></input>
+</section>
+<section class = 'viewbox'>
+	<div class = 'comparison'>
+		<div class = 'handler'></div>
+		<div class = 'slider'></div>
+	</div>
+	<div class = 'settings'>
+		<menu></menu>
+		<button></button>
+	</div>
+	<div class = 'stats'>
+		<div class = 'input' ></div>
+		<div class = 'renderer'></div>
+		<button>[x]</button>
+	</div>
+</section>
+<section class = 'exec'>
+	<button>reconstruct</button>
+</section>
+<script>
+    // FRAME
+</script>
