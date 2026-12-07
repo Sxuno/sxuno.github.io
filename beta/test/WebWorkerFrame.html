@@ -78,26 +78,29 @@
 			_ctx.filter = 'none'
 		}
 		const init = async (context) => {
-			let viewbox = document.querySelector('.viewbox')
+			let viewbox = document.querySelector('.viewbox') // parentscope?
+			// reset comparison
+			document.querySelector('.slider').style.display = 'none'
+			document.querySelector('.handler').style.display = 'none'
 
-			document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
-			document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
+			if(!_rt) {
+				_rt = document.createElement('canvas')
+				viewbox.append(_rt)
 
+				// calc from client height instead? cause of titelbar
+				size = viewbox.clientWidth
+				_rt.width = size
+				_rt.height = size * (9/16)
+
+				_ctx = _rt.getContext('2d')
+			}
 			_source = context // lifetime placholder ?
 
-			_rt = document.createElement('canvas')
-			viewbox.append(_rt)
-			
-			// calc from client height instead? cause of titelbar
-			size = viewbox.clientWidth
-			_rt.width = size
-			_rt.height = size * (9/16)
-
-			_ctx = _rt.getContext('2d')
 			_ctx.clearRect(0,0, size,size*(9/16))
 			_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
 		}
-		
+		document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
+		document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
 
 		return {init, compare}
 	})()
