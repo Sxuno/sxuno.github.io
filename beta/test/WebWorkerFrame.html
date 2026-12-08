@@ -4,9 +4,11 @@
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
-		input{all: unset;direction: ltr; margin: 5px;}
-		input::file-selector-button{position: absolute;right: 0px;}
-		.viewbox {height: calc(1440px * ( 9 / 16));width: 1440px;margin: auto;position:relative;}
+		:root {--aspect-width: 1440px}
+		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
+		input:last-child{direction: rtl;position: absolute; right: 5px;}
+		/* input::file-selector-button{} */
+		.viewbox {position:relative; width: var(--aspect-width); height: calc(var(--aspect-width) * 0.5625); margin: auto;}
 		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
 		.settings {position: absolute; bottom: 5px; right: 5px;}
@@ -14,13 +16,15 @@
 		.settings button:hover {border: unset;}
 		.handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((1440px / 2) - 10px); top: calc(((1440px * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
 		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((1440px / 2) - 1px); display: none;}
+		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
 		.exec {display: flex;}
-		.exec button {padding: 10px; margin: 10px auto;border-radius: 5px;}
+		.exec button {padding: 10px; margin: 0px auto 20px; border-radius: 5px;}
 	</style>
 </head>
 <!-- body -->
 <section class = 'configuration'>
 	<input type = 'file' accept = '.png'></input>
+	<input type = 'file' accept = '.onnx'></input>
 </section>
 <section class = 'viewbox'>
 	<div class = 'comparison'>
@@ -41,7 +45,7 @@
 	<button>reconstruct</button>
 </section>
 <script>
-
+	// FRAME WEBWORKER
 	const viewbox = (function() {
 		// layout
 		let _size
