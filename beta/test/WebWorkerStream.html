@@ -105,15 +105,22 @@ var _profiler = (function(){
 	// return {init} // not exposed due to working state
 })()
 </script>
+<!-- MediaStreamTrackProcessor -->
+<script>
+	// MediaStreamTrackProcessor-> mark frame dirty -> rAF  -> if frame dirty
+</script>
 <!-- rVFC Test -->
 <script>
 	/* NOTE: 	rVFC based dosent work due to some sort of signaling missmatch/overhead possible between os and browser 
 	*			can maaayyybe solved with worker. safe frametime window with current solution about <13 ms for 60fps
 	* 			additional testing shows persistent framedrops even with frametime <1ms even though less.
 	*			(see devtool performance snapshot)
-	* 			solution:
-	*			MediaStreamTrackProcessor-> mark frame dirty -> rAF  -> if frame dirty
-	*			(requires worker? only if not 'pipeTo' is used?)
+	*
+	* 			Update : 
+	*			Firefox Nightly 163.0a1		> behaviour changed slightly (improved visual output / no more past frame 'tearing')
+	*			Firefox 161.0.1				> same behaviour as Nightly
+	*
+	*			still frame drops but now draw scheduling looks visual aceptable. may look deeper into it at a later point.
 	*/
 
 	let _eventdispatcher = new EventTarget // placeholder
@@ -160,8 +167,20 @@ var _profiler = (function(){
 		STATS.renderer.fps = 1 / ( STATS.renderer.framedelta / 1000)
 
 		ctx.clearRect(0,0,canvas.width,canvas.height)
-		ctx.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight)
+		// ctx.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight)
 
+		ctx.drawImage(stream.video, 
+			offsetX, offsetY, stream.video.videoWidth / 2, stream.video.videoHeight,
+			offsetX, offsetY, renderWidth / 2, renderHeight
+		)
+		
+		ctx.filter = 'saturate(0%)'
+		ctx.drawImage(stream.video,
+			(offsetX + stream.video.videoWidth) / 2, offsetY, stream.video.videoWidth, stream.video.videoHeight,
+			(offsetX + renderWidth) / 2, offsetY, renderWidth, renderHeight
+		)
+		ctx.filter = 'none'
+		
 		STATS.renderer.frametime = performance.now() - STATS.renderer.delta
 
 		stream.video.requestVideoFrameCallback(render)
