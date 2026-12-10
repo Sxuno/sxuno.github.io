@@ -117,8 +117,8 @@ var _profiler = (function(){
 	*			(see devtool performance snapshot)
 	*
 	* 			Update : 
-	*			Firefox Nightly 163.0a1		> behaviour changed slightly (improved visual output / no more past frame 'tearing')
-	*			Firefox 161.0.1				> same behaviour as Nightly
+	*			Firefox Nightly 163.0a1		> past frame twitching not at screen source
+	*			Firefox 161.0.1				> no past frame twitching so far
 	*
 	*			still frame drops but now draw scheduling looks visual aceptable. may look deeper into it at a later point.
 	*/
@@ -170,14 +170,14 @@ var _profiler = (function(){
 		// ctx.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight)
 
 		ctx.drawImage(stream.video, 
-			offsetX, offsetY, stream.video.videoWidth / 2, stream.video.videoHeight,
+			0, 0, stream.video.videoWidth / 2, stream.video.videoHeight,
 			offsetX, offsetY, renderWidth / 2, renderHeight
 		)
 		
 		ctx.filter = 'saturate(0%)'
 		ctx.drawImage(stream.video,
-			(offsetX + stream.video.videoWidth) / 2, offsetY, stream.video.videoWidth, stream.video.videoHeight,
-			(offsetX + renderWidth) / 2, offsetY, renderWidth, renderHeight
+			stream.video.videoWidth / 2, 0, stream.video.videoWidth , stream.video.videoHeight,
+			offsetX + renderWidth / 2, offsetY, renderWidth, renderHeight
 		)
 		ctx.filter = 'none'
 		
