@@ -5,17 +5,20 @@
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
 		:root {--aspect-width: 1440px}
-		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
-		input:last-child{direction: rtl;position: absolute; right: 5px;}
+		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;} /* --color-overlay? */
+		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
 		/* input::file-selector-button{} */
 		.viewbox {position:relative; width: var(--aspect-width); height: calc(var(--aspect-width) * 0.5625); margin: auto;}
-		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);}
+		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);display: none;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
 		.settings {position: absolute; bottom: 5px; right: 5px;}
-		.settings button {width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat;background-position: center; background-size: contain;border-radius: 100%}
-		.settings button:hover {border: unset;}
-		.handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((1440px / 2) - 10px); top: calc(((1440px * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
-		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((1440px / 2) - 1px); display: none;}
+		.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat;background-position: center; background-size: contain;border-radius: 100%; background-color:rgba(0, 0, 0, 0.5);}
+		.settings > button:hover {border: unset;background-color: var(--color-hover);}
+		.settings menu {z-index: 1; list-style-type: none; position: absolute; bottom: 0px; right: 0px;  flex-direction: column; padding: 0px 0px 22px 0px; margin: 0px;}
+		.settings menu li {display: flex; background-color: rgba(0, 0, 0, 0.5);}
+		.settings menu button {border: unset; width: 16px; height: 16px; margin: 5px 0px auto 5px; padding: unset;}
+		.handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((var(--aspect-width) / 2) - 10px); top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
+		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((var(--aspect-width) / 2) - 1px); display: none;}
 		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
 		.exec {display: flex;}
 		.exec button {padding: 10px; margin: 0px auto 20px; border-radius: 5px;}
@@ -32,7 +35,20 @@
 		<div class = 'slider'></div>
 	</div>
 	<div class = 'settings'>
-		<menu></menu>
+		<menu>
+			<li>
+				maximize
+				<button>
+					<svg width = '12px' viewBox = '0 0 24 24' xmlns = 'http://www.w3.org/2000/svg'>
+        				<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+					</svg>
+				</button>
+			</li>
+			<li>
+				stats
+				<input type = 'checkbox' checked />				
+			</li>
+		</menu>
 		<button></button>
 	</div>
 	<div class = 'stats'>
@@ -53,7 +69,37 @@
 		let _rt
 		let _ctx
 		let _source
+		// placholder
+		let _vsplit
+		let _zoom
+		let _pos
 		
+		const settings = (function() {
+			let _menu = document.querySelector('.settings menu')
+			function display() {
+				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {
+					_menu.style.display = 'flex' 
+				} else {
+					_menu.style.display = 'none'
+				}
+			}
+			document.querySelector('.settings > button').onclick = (event) => display()
+			return {display}
+		})()
+		
+		const stats = (function() {
+			let _stats = document.querySelector('.stats')
+			function display() {
+				if (_stats.style.display.charCodeAt(0) === 0x6E || !_stats.style.display) {
+					_stats.style.display = 'flex' 
+				} else {
+					_stats.style.display = 'none'
+				}
+			}
+			document.querySelector('.stats button').onclick = (event) => display(event.target) 
+			return {display}
+		})()
+
 		function zoom () { 
 			// mousewheel
 			// max zoom 3x3 x2 to inspect kpn result?
@@ -89,7 +135,9 @@
 
 			if(!_rt) {
 				_rt = document.createElement('canvas')
+
 				viewbox.append(_rt)
+				stats.display()
 
 				// calc from client height instead? cause of titelbar
 				size = viewbox.clientWidth
@@ -106,7 +154,7 @@
 		document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
 		document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
 
-		return {init, compare}
+		return {init, stats, compare}
 	})()
 
 	const demo = (function() {
@@ -128,11 +176,11 @@
 			}
 		}
 		const exec = () => {
-			viewbox.compare()
+			viewbox.compare()			
 		}
 		return {source, exec}
 	})()
 
-	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)
+	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
