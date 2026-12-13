@@ -153,8 +153,14 @@
 			_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
 		}
 		// pointermapping
-		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {event.target.style.cursor = 'move'})
-		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {event.target.style.cursor = 'default'})
+		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
+			if(event.target !== event.currentTarget) {return}
+			event.target.style.cursor = 'move'
+		})
+		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {
+			if(event.target !== event.currentTarget) {return}
+			event.target.style.cursor = 'default'
+		})
 		document.querySelector('.viewbox').addEventListener('wheel', (event) => {console.log('pointer zoom => callback(canvas update) pointer default')})
 
 		return {init, stats, compare}
