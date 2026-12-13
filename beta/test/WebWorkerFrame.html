@@ -4,21 +4,22 @@
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
-		:root {--aspect-width: 1440px}
-		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;} /* --color-overlay? */
+		:root {--aspect-width: 1440px; --alpha: rgba(0, 0, 0, 0.5)}
+		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
 		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
 		/* input::file-selector-button{} */
 		.viewbox {position:relative; width: var(--aspect-width); height: calc(var(--aspect-width) * 0.5625); margin: auto;}
-		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgba(0, 0, 0, 0.5);display: none;}
+		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: var(--alpha);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
 		.settings {position: absolute; bottom: 5px; right: 5px;}
-		.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat;background-position: center; background-size: contain;border-radius: 100%; background-color:rgba(0, 0, 0, 0.5);}
+		.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 100%; background-color: var(--alpha)}
 		.settings > button:hover {border: unset;background-color: var(--color-hover);}
 		.settings menu {z-index: 1; list-style-type: none; position: absolute; bottom: 0px; right: 0px;  flex-direction: column; padding: 0px 0px 22px 0px; margin: 0px;}
-		.settings menu li {display: flex; background-color: rgba(0, 0, 0, 0.5);}
+		.settings menu li {display: flex; background-color: var(--alpha)}
 		.settings menu button {border: unset; width: 16px; height: 16px; margin: 5px 0px auto 5px; padding: unset;}
-		.handler {position: absolute; width: 20px; height: 20px; border: solid 1px lime;left: calc((var(--aspect-width) / 2) - 10px); top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;}
-		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px lime;left: calc((var(--aspect-width) / 2) - 1px); display: none;}
+		.comparison {position: absolute; width: 4px; height: 100%;left: calc((var(--aspect-width) / 2) - 2px);cursor: ew-resize;}
+		.handler {position: absolute; width: 20px; height: 20px; background-color: var(--color-default); border: solid 1px var(--color-default); left: -8px; top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;cursor: inherit}
+		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px var(--color-default);left: 1px; display: none;}
 		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
 		.exec {display: flex;}
 		.exec button {padding: 10px; margin: 0px auto 20px; border-radius: 5px;}
@@ -96,7 +97,7 @@
 					_stats.style.display = 'none'
 				}
 			}
-			document.querySelector('.stats button').onclick = (event) => display(event.target) 
+			document.querySelector('.stats button').onclick = (event) => display() 
 			return {display}
 		})()
 
@@ -151,8 +152,10 @@
 			_ctx.clearRect(0,0, size,size*(9/16))
 			_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
 		}
-		document.querySelector('.viewbox').addEventListener('mouseenter', () => {console.log('enter')})
-		document.querySelector('.viewbox').addEventListener('mouseleave', () => {console.log('leave')})
+		// pointermapping
+		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {event.target.style.cursor = 'move'})
+		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {event.target.style.cursor = 'default'})
+		document.querySelector('.viewbox').addEventListener('wheel', (event) => {console.log('pointer zoom => callback(canvas update) pointer default')})
 
 		return {init, stats, compare}
 	})()
