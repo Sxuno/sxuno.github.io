@@ -8,7 +8,7 @@
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
 		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
 		/* input::file-selector-button{} */
-		.viewbox {position:relative; width: var(--aspect-width); height: calc(var(--aspect-width) * 0.5625); margin: auto;}
+		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
 		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: var(--alpha);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
 		.settings {position: absolute; bottom: 5px; right: 5px;}
@@ -47,7 +47,7 @@
 			</li>
 			<li>
 				stats
-				<input type = 'checkbox' checked />				
+				<input type = 'checkbox' checked/>				
 			</li>
 		</menu>
 		<button></button>
@@ -79,29 +79,32 @@
 	rendertarget['ctx'] = rendertarget.canvas.getContext('2d')
 	rendertarget['size'] = 1080
 	rendertarget.canvas.width = rendertarget.size
-	rendertarget.canvas.height = rendertarget.size * (9/16)
+	rendertarget.canvas.height = rendertarget.size * 0.5625
 	// cleanup
 	const viewbox = (function() {
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
 			function display() {
 				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {
-					_menu.style.display = 'flex' 
+					_menu.style.display = 'flex'
 				} else {
-					_menu.style.display = 'none'
+					_menu.style.display = 'none'	
 				}
 			}
+			_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
 			document.querySelector('.settings > button').onclick = (event) => display()
 			return {display}
 		})()
 		
 		const stats = (function() {
 			let _stats = document.querySelector('.stats')
+			let _settings = document.querySelector('.settings input') // placeholder TODO add class?
 			function display() {
-				if (_stats.style.display.charCodeAt(0) === 0x6E || !_stats.style.display) {
-					_stats.style.display = 'flex' 
+				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {
+					_stats.style.display = 'flex'
 				} else {
 					_stats.style.display = 'none'
+					_settings.checked = false
 				}
 			}
 			document.querySelector('.stats button').onclick = (event) => display() 
@@ -109,18 +112,23 @@
 		})()
 		// pointer mapping
 		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
-			if(event.target !== event.currentTarget) {return}
-			event.target.style.cursor = 'move'
+			if(event.button == 0 && event.target === rendertarget.canvas) {
+				event.target.style.cursor = 'move'
+			}			
 		})
 		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {
-			if(event.target !== event.currentTarget) {return}
-			event.target.style.cursor = 'default'
+			if(event.button == 0 && event.target === rendertarget.canvas) {
+				event.target.style.cursor = 'default'
+			}	
 		})
-		document.querySelector('.viewbox').addEventListener('wheel', (event) => {console.log('pointer zoom => callback(canvas update) pointer default')})
-
+		document.querySelector('.viewbox').addEventListener('wheel', (event) => {
+			if(event.target === rendertarget.canvas) {
+				event.preventDefault()
+				console.log('pointer zoom => callback(canvas update) pointer default')
+			}
+		})
 		return {settings, stats}
 	})()
-
 </script>
 <!-- profiler conept -->
 <script>
@@ -168,7 +176,8 @@ var _profiler = (function(){
 </script>
 <!-- MediaStreamTrackProcessor Test -->
 <script>
-	// MediaStreamTrackProcessor-> mark frame dirty -> rAF  -> if frame dirty
+	// CONCEPT:
+	// 			MTP-> mark frame dirty -> rAF  -> if frame dirty
 </script>
 <!-- rVFC Test -->
 <script>
@@ -186,11 +195,10 @@ var _profiler = (function(){
 
 	let _eventdispatcher = new EventTarget // placeholder
 	// context
-	let canvas = document.querySelector('canvas')
-	let ctx = canvas.getContext('2d')
+	let canvas 
+	let ctx 
 	let dpr = window.devicePixelRatio ?? 1
-	canvas.width = 1080
-	canvas.height = canvas.width * (9/16)
+
 
 	// resolution matching
 	let scale
@@ -254,7 +262,13 @@ var _profiler = (function(){
 			onload: () => {
 				// profiler
 				stream.video.requestVideoFrameCallback(inputprofiler)
-				viewbox.stats.display()
+				if(!canvas) { // TODO move to viewbox.init :: dependency for settings.stats toggle
+					canvas = document.querySelector('canvas')
+					canvas.width = 1080
+					canvas.height = canvas.width * (9/16)
+					ctx = canvas.getContext('2d')
+					viewbox.stats.display()
+				}				
 				// native canvas resolution matching
 				scale = Math.min(canvas.width / stream.video.videoWidth, canvas.height / stream.video.videoHeight)
 				renderWidth = stream.video.videoWidth * scale
