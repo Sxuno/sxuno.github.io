@@ -4,22 +4,22 @@
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
-		:root {--aspect-width: 1080px; --alpha: rgba(0, 0, 0, 0.5)}
+		:root {--aspect-width: 1080px;}
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
 		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
 		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
-		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: var(--alpha);display: none;flex-direction: column;}
+		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-alpha) r g b / 0.5);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
 		.settings {position: absolute; bottom: 5px; right: 5px;}
-		.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 100%; background-color: var(--alpha)}
-		.settings > button:hover {border: unset;background-color: var(--color-hover);}
-		.settings menu {z-index: 1; list-style-type: none; position: absolute; bottom: 0px; right: 0px;  flex-direction: column; padding: 0px 0px 22px 0px; margin: 0px;}
-		.settings menu li {display: flex; background-color: var(--alpha)}
+		.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 100%; background-color: rgb(from var(--bg-alpha) r g b / 0.5)}
+		.settings > button:hover {border: unset;background-color: var(--bg-color-hover);}
+		.settings menu {z-index: 1; position: absolute; bottom: 0px; right: 0px; flex-direction: column; padding: 0px 0px 22px 0px; margin: 0px;}
+		.settings menu li {display: flex; background-color: rgb(from var(--bg-alpha) r g b / 0.5)}
 		.settings menu button {border: unset; width: 16px; height: 16px; margin: 5px 0px auto 5px; padding: unset;}
 		.comparison {position: absolute; width: 4px; height: 100%;left: calc((var(--aspect-width) / 2) - 2px);cursor: ew-resize;display: none;}
-		.handler {position: absolute; width: 20px; height: 20px; background-color: var(--color-default); border: solid 1px var(--color-default); left: -8px; top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; cursor: inherit}
-		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px var(--color-default);left: 1px;}
-		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
+		.handler {position: absolute; width: 20px; height: 20px; background-color: var(--color-default); left: -8px; top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; cursor: inherit}
+		.slider {position: absolute; width: 2px; height: 100%; background-color: var(--color-default);left: 1px;}
+		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--bg-color-overlay);border-bottom: 1px solid var(--color-invert)}
 		.exec {display: flex;}
 		.exec button {padding: 10px; margin: 0px auto 20px; border-radius: 5px;}
 	</style>
@@ -84,11 +84,8 @@
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
 			function display() {
-				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {
-					_menu.style.display = 'flex'
-				} else {
-					_menu.style.display = 'none'	
-				}
+				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex'}
+				else {_menu.style.display = 'none'}
 			}
 			_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
 			document.querySelector('.settings > button').onclick = (event) => display()
@@ -98,9 +95,8 @@
 			let _stats = document.querySelector('.stats')
 			let _settings = document.querySelector('.settings input') // placeholder TODO add class?
 			function display() {
-				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {
-					_stats.style.display = 'flex'
-				} else {
+				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
+				else {
 					_stats.style.display = 'none'
 					_settings.checked = false
 				}
@@ -167,7 +163,7 @@
 	//  MediaStreamTrackProcessor Test 
 	// ---------
 		// CONCEPT:
-		// 			MTP-> mark frame dirty -> rAF  -> if frame dirty
+		// 			MSTP-> mark frame dirty -> rAF  -> if frame dirty
 	// ---------
 	// rVFC TEST
 	// ---------
