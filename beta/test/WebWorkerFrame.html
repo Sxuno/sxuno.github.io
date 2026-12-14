@@ -7,7 +7,6 @@
 		:root {--aspect-width: 1440px; --alpha: rgba(0, 0, 0, 0.5)}
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
 		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
-		/* input::file-selector-button{} */
 		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
 		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: var(--alpha);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
@@ -17,9 +16,9 @@
 		.settings menu {z-index: 1; list-style-type: none; position: absolute; bottom: 0px; right: 0px;  flex-direction: column; padding: 0px 0px 22px 0px; margin: 0px;}
 		.settings menu li {display: flex; background-color: var(--alpha)}
 		.settings menu button {border: unset; width: 16px; height: 16px; margin: 5px 0px auto 5px; padding: unset;}
-		.comparison {position: absolute; width: 4px; height: 100%;left: calc((var(--aspect-width) / 2) - 2px);cursor: ew-resize;}
-		.handler {position: absolute; width: 20px; height: 20px; background-color: var(--color-default); border: solid 1px var(--color-default); left: -8px; top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; display: none;cursor: inherit}
-		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px var(--color-default);left: 1px; display: none;}
+		.comparison {position: absolute; width: 4px; height: 100%;left: calc((var(--aspect-width) / 2) - 2px);cursor: ew-resize;display: none;}
+		.handler {position: absolute; width: 20px; height: 20px; background-color: var(--color-default); border: solid 1px var(--color-default); left: -8px; top: calc(((var(--aspect-width) * (9/16)) / 2 ) - 10px); border-radius: 100%; cursor: inherit}
+		.slider {position: absolute; width: 2px; height: 100%; border: solid 1px var(--color-default);left: 1px;}
 		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--color-backdrop);border-bottom: 1px solid black}
 		.exec {display: flex;}
 		.exec button {padding: 10px; margin: 0px auto 20px; border-radius: 5px;}
@@ -47,7 +46,7 @@
 			</li>
 			<li>
 				stats
-				<input type = 'checkbox' checked/>				
+				<input type = 'checkbox' checked />
 			</li>
 		</menu>
 		<button></button>
@@ -62,40 +61,29 @@
 	<button>reconstruct</button>
 </section>
 <script>
-	// FRAME WEBWORKER
+	// WebWorker FRAME
 	const viewbox = (function() {
-		// layout
 		let _size
-		// rendertarget
 		let _rt
 		let _ctx
 		let _source
-		// placholder
-		let _vsplit
-		let _zoom
-		let _pos
-		
+		// modules
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
 			function display() {
-				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {
-					_menu.style.display = 'flex' 
-				} else {
-					_menu.style.display = 'none'
-				}
+				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex' }
+				else {_menu.style.display = 'none'}
 			}
 			_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
 			document.querySelector('.settings > button').onclick = (event) => display()
 			return {display}
 		})()
-		
 		const stats = (function() {
 			let _stats = document.querySelector('.stats')
-			let _settings = document.querySelector('.settings input') // placeholder TODO add class?
+			let _settings = document.querySelector('.settings input')
 			function display() {
-				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {
-					_stats.style.display = 'flex'
-				} else {
+				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
+				else {
 					_stats.style.display = 'none'
 					_settings.checked = false
 				}
@@ -103,68 +91,53 @@
 			document.querySelector('.stats button').onclick = (event) => display() 
 			return {display}
 		})()
-
-		function zoom () { 
-			// mousewheel
+		// methods
+		const zoom = () => { 
 			// max zoom 3x3 x2 to inspect kpn result?
 		}
-		function move() {
-			// mousebuttondown 
+		const move = () => {
 			// target slider = viewbox slider move
 			// target viewbox = move image
 		}
-		const compare = () => {
+		const draw = () => {
 			if(!_ctx) {return}
 			_ctx.clearRect(0,0, size, size*(9/16))
-			// left
 			_ctx.drawImage(_source,
 				0,0,_source.naturalWidth / 2,_source.naturalHeight,
 				0,0, size/2,size*(9/16)
 			)
-			// right :: filter as loading indicator? or spinner?
 			_ctx.filter = 'saturate(0%)'
 			_ctx.drawImage(_source,
 				_source.naturalWidth/2,0,_source.naturalWidth,_source.naturalHeight, 
 				size/2,0,size,size*(9/16)
 			)
 			_ctx.filter = 'none'
-			document.querySelector('.slider').style.display = 'flex'
-			document.querySelector('.handler').style.display = 'flex'
+			document.querySelector('.comparison').style.display = 'flex'
 		}
+		// execution controll
 		const init = async (context) => {
 			let viewbox = document.querySelector('.viewbox') // parentscope?
 			// reset comparison
-			document.querySelector('.slider').style.display = 'none'
-			document.querySelector('.handler').style.display = 'none'
-
+			document.querySelector('.comparison').style.display = 'none'
 			if(!_rt) {
 				_rt = document.createElement('canvas')
-
 				viewbox.append(_rt)
 				stats.display()
-
-				// calc from client height instead? cause of titelbar
-				size = viewbox.clientWidth
+				size = viewbox.clientWidth // calc from client height instead? cause of titelbar
 				_rt.width = size
 				_rt.height = size * (9/16)
-
 				_ctx = _rt.getContext('2d')
 			}
-			_source = context // lifetime placholder ?
-
+			_source = context // lifetime placholder
 			_ctx.clearRect(0,0, size,size*(9/16))
 			_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
 		}
-		// pointer mapping
+		// init // pointer mapping
 		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
-			if(event.button == 0 && event.target === _rt) {
-				event.target.style.cursor = 'move'
-			}			
+			if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
 		})
 		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {
-			if(event.button == 0 && event.target === _rt) {
-				event.target.style.cursor = 'default'
-			}	
+			if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'default'}	
 		})
 		document.querySelector('.viewbox').addEventListener('wheel', (event) => {
 			if(event.target === _rt) {
@@ -172,19 +145,15 @@
 				console.log('pointer zoom => callback(canvas update) pointer default')
 			}
 		})
-
-		return {init, stats, compare}
+		return {init, stats, draw}
 	})()
-
 	const demo = (function() {
 		const source = {
 			init : async (context) => {
 				let bits = await context.files[0].arrayBuffer()
 				let bytes = new Uint8Array(bits)
-
 				let blob = new Blob([bytes], {type: 'image/png'})
 				let url = URL.createObjectURL(blob)
-
 				let source
 				source = new Image()
 				source.onload = () => {
@@ -194,12 +163,9 @@
 				source.src = url
 			}
 		}
-		const exec = () => {
-			viewbox.compare()			
-		}
+		const exec = () => {viewbox.draw()}
 		return {source, exec}
 	})()
-
 	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
