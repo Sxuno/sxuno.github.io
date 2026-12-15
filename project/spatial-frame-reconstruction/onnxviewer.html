@@ -724,7 +724,7 @@
 		<script> // server context
 			if (window.location.protocol !== 'file:') {		
 				(async function() {
-					let respone = await fetch('./download/sfr-model.onnx')
+					let response = await fetch('./download/sfr-model.onnx')
 					let buffer = await response.arrayBuffer()
 					let bytes = new Uint8Array(buffer)
 					onnx.read(bytes)
