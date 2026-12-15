@@ -1,0 +1,165 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 560" width="940" height="560">
+  <style>
+    svg {
+      background-color: var(--bg-color-default, rgb(28, 27, 34));
+      font-family: 'Consolas', 'Courier New', monospace;
+    }
+    .stage-box {
+      fill: var(--bg-color-overlay, rgb(27, 27, 27));
+      stroke: var(--color-inactive, rgb(128, 128, 128));
+      stroke-width: 1.5;
+      stroke-dasharray: 6 4;
+      rx: 8;
+    }
+    .stage-box-active {
+      fill: var(--bg-color-overlay, rgb(27, 27, 27));
+      stroke: var(--color-active, rgb(0, 128, 225));
+      stroke-width: 1.5;
+      stroke-dasharray: 6 4;
+      rx: 8;
+    }
+    .stage-label-bg {
+      fill: var(--bg-color-overlay, rgb(27, 27, 27));
+    }
+    .node-box {
+      fill: var(--bg-color-backdrop, rgb(43, 42, 51));
+      stroke: var(--color-inactive, rgb(128, 128, 128));
+      stroke-width: 1.5;
+      rx: 4;
+    }
+    .node-box-highlight {
+      fill: var(--bg-color-backdrop, rgb(43, 42, 51));
+      stroke: var(--color-active, rgb(0, 128, 225));
+      stroke-width: 1.5;
+      rx: 4;
+    }
+    .text-main {
+      fill: var(--color-default, rgb(225, 225, 225));
+      font-size: 14px;
+    }
+    .text-bold {
+      fill: var(--color-default, rgb(225, 225, 225));
+      font-size: 14px;
+      font-weight: bold;
+    }
+    .text-stage {
+      fill: var(--color-inactive, rgb(128, 128, 128));
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    .text-stage-active {
+      fill: var(--color-active, rgb(0, 128, 225));
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    .text-muted {
+      fill: var(--color-inactive, rgb(128, 128, 128));
+      font-size: 13px;
+    }
+    .connector {
+      stroke: var(--color-default, rgb(225, 225, 225));
+      stroke-width: 1.5;
+      fill: none;
+    }
+    .connector-muted {
+      stroke: var(--color-inactive, rgb(128, 128, 128));
+      stroke-width: 1.5;
+      fill: none;
+    }
+    .connector-active {
+      stroke: var(--color-active, rgb(0, 128, 225));
+      stroke-width: 1.5;
+      fill: none;
+    }
+  </style>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--color-default, rgb(225, 225, 225))" />
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--color-inactive, rgb(128, 128, 128))" />
+    </marker>
+    <marker id="arrow-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--color-active, rgb(0, 128, 225))" />
+    </marker>
+  </defs>
+
+  <!-- Input Node -->
+  <rect x="40" y="24" width="160" height="34" class="node-box" />
+  <text x="120" y="46" text-anchor="middle" class="text-bold">lr_tensor: 4ch</text>
+
+  <!-- STAGE 1: ONNX MODEL (Background Box) -->
+  <rect x="24" y="84" width="540" height="214" class="stage-box" />
+
+  <!-- Arrow from Input to Stage 1 (drawn BEFORE Stage 1 label so label sits cleanly on top) -->
+  <line x1="120" y1="58" x2="120" y2="118" class="connector" marker-end="url(#arrow)" />
+
+  <!-- Stage 1 Label with Solid Backdrop -->
+  <rect x="36" y="92" width="335" height="20" class="stage-label-bg" />
+  <text x="40" y="106" class="text-stage">STAGE 1: ONNX MODEL (WEIGHT PREDICTION)</text>
+
+  <!-- Conv2d Stack Box -->
+  <rect x="40" y="122" width="210" height="156" class="node-box" />
+  <text x="145" y="148" text-anchor="middle" class="text-bold">Conv2d (4 → 32)</text>
+  <text x="145" y="172" text-anchor="middle" class="text-muted">ReLU</text>
+  <text x="145" y="196" text-anchor="middle" class="text-bold">Conv2d (32 → 32)</text>
+  <text x="145" y="220" text-anchor="middle" class="text-muted">ReLU</text>
+  <text x="145" y="244" text-anchor="middle" class="text-bold">Conv2d (32 → 144)</text>
+
+  <!-- Fixed Weights Annotations -->
+  <line x1="295" y1="143" x2="254" y2="143" class="connector-muted" marker-end="url(#arrow-muted)" />
+  <text x="305" y="148" class="text-muted">Fixed weights (OHWI)</text>
+
+  <line x1="295" y1="191" x2="254" y2="191" class="connector-muted" marker-end="url(#arrow-muted)" />
+  <text x="305" y="196" class="text-muted">Fixed weights (OHWI)</text>
+
+  <line x1="295" y1="239" x2="254" y2="239" class="connector-muted" marker-end="url(#arrow-muted)" />
+  <text x="305" y="244" class="text-muted">Fixed weights (OHWI)</text>
+
+  <!-- Skip Connection (Original RGBA input to Stage 2) -->
+  <path d="M 200 41 L 650 41 L 650 386" class="connector-muted" marker-end="url(#arrow-muted)" />
+  <text x="666" y="185" class="text-muted">(Original RGBA input</text>
+  <text x="666" y="205" class="text-muted">passed straight to</text>
+  <text x="666" y="225" class="text-muted">Stage 2 for KPN +</text>
+  <text x="666" y="245" class="text-muted">RFM residual base)</text>
+
+  <!-- Intermediate Output: 144 Predicted Weights -->
+  <line x1="145" y1="278" x2="145" y2="314" class="connector-active" marker-end="url(#arrow-active)" />
+  <rect x="40" y="318" width="210" height="34" class="node-box-highlight" />
+  <text x="145" y="340" text-anchor="middle" class="text-bold">144 predicted weights</text>
+  <text x="262" y="340" class="text-muted">(vec4 sub-pixel grouped)</text>
+
+  <!-- STAGE 2: CUSTOM SHADER (Background Box - widened to 892px) -->
+  <rect x="24" y="372" width="892" height="114" class="stage-box-active" />
+
+  <!-- 144 Weights into Stage 2 (drawn BEFORE Stage 2 label so label sits cleanly on top) -->
+  <line x1="145" y1="352" x2="145" y2="408" class="connector-active" marker-end="url(#arrow-active)" />
+
+  <!-- Stage 2 Label with Solid Backdrop -->
+  <rect x="36" y="380" width="435" height="20" class="stage-label-bg" />
+  <text x="40" y="394" class="text-stage-active">STAGE 2: CUSTOM SHADER (SINGLE-PASS RECONSTRUCTION)</text>
+
+  <!-- Fused Kernel Execution Box (widened to 860px) -->
+  <rect x="40" y="412" width="860" height="58" class="node-box-highlight" />
+  <text x="58" y="437" class="text-bold">1. apply_3x3_kernel</text>
+  <text x="58" y="457" class="text-muted">(Per-pixel 3×3 KPN blend)</text>
+
+  <line x1="262" y1="441" x2="298" y2="441" class="connector" marker-end="url(#arrow)" />
+
+  <text x="310" y="437" class="text-bold">2. 16 subpixel deltas (+ LR base)</text>
+  <text x="310" y="457" class="text-muted">(1-Step RFM velocity integration)</text>
+
+  <line x1="590" y1="441" x2="626" y2="441" class="connector-active" marker-end="url(#arrow-active)" />
+
+  <text x="638" y="437" class="text-bold">3. vec4 Sub-Pixel Assembly</text>
+  <text x="638" y="457" class="text-muted">(Direct RGBA output write)</text>
+
+  <!-- Final Output -->
+  <line x1="760" y1="470" x2="760" y2="506" class="connector-active" marker-end="url(#arrow-active)" />
+  <rect x="670" y="510" width="180" height="34" class="node-box-highlight" />
+  <text x="760" y="532" text-anchor="middle" class="text-bold">Final HR Image</text>
+</svg>
