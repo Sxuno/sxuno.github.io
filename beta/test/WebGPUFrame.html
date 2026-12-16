@@ -40,7 +40,7 @@
 				maximize
 				<button>
 					<svg width = '12px' viewBox = '0 0 24 24' xmlns = 'http://www.w3.org/2000/svg'>
-        				<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+        				<path fill = 'none' stroke = 'currentColor' stroke-width = '2.2' stroke-linecap = 'round' stroke-linejoin = 'round' d = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'></path>
 					</svg>
 				</button>
 			</li>
@@ -61,6 +61,118 @@
 	<button>reconstruct</button>
 </section>
 <script>
-    // FRAME WEBGPU
-	
+    // FRAME WEBGPU // NOTE : CONCEPT SCAFFOLDING ONLY NOT FUNCTIONAL
+	let sfr
+	if (window.location.protocol === 'file:') {
+		let input = document.querySelector('.configuration input:last-child')
+		input.style.display = 'flex'
+		input.onchange = async() => {
+			let buffer = await input.files[0].arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		}
+	} else {
+		(async function() {
+			let response = await fetch('./../../project/spatial-frame-reconstruction/download/sfr-model.onnx')
+			let buffer = await response.arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		})()
+	}
+	const viewbox = (async function() {
+		let _adapter
+		let _device
+		let _format
+		let _context
+
+		_adapter = await navigator.gpu?.requestAdapter()
+		if(!_adapter) return
+		_device = await _adapter.requestDevice()
+		if(!_device) return
+		_format = navigator.gpu.getPreferredCanvasFormat()
+
+		_context = document.createElement('canvas')
+		document.querySelector('.viewbox').append(_context)
+		_context = _context.getContext('webgpu')
+		_context.configure({
+			device: _device,
+			format: _format,
+			alphaMode: 'opaque'
+		})
+		// canvas.width
+		// canvas.height
+		const runtime = (async function() {
+			const webgpu = (async function() {
+				
+				const pipeline = (async function(img /*placeholder*/) {
+					let _pipeline
+					let _bindGroup
+
+					// as default? or check for suport of methods first?
+					_device.queue.copyExternalImageToTexture(
+						{source: img},
+						{texture: _texture},
+						[img.natrualWidth, img.natrualHeight]
+					)
+				})
+				const shader = (async function() {
+					// NOTE : sfr shader 2 types :: dynamic weights && static weights
+					// 			allow switch at runtime?
+
+					/* AI sample for image mapping
+					@vertex
+					fn vs(@location(0) pos: vec2f, @location(1) uv: vec2f) -> Out {
+						// pos = (1.0, 1.0), aspectScale = (1.0, 0.666)
+						let scaledPos = pos * meta.aspectScale; 
+						// scaledPos becomes (1.0, 0.666) -> fits full width, leaves black bars top/bottom
+						return Out(vec4f(scaledPos, 0.0, 1.0), uv);
+					}
+					@fragment
+					fn fs(@builtin(position) fragCoord: vec4f, @location(0) uv: vec2f) -> @location(0) vec4f {
+						// 1. Check split against SCREEN position (not zoomed UV!)
+						// fragCoord.x = 400.0, canvasWidth = 800.0 -> screenX = 0.5
+						let screenX = fragCoord.x / meta.canvasWidth;
+
+						// 2. Apply Zoom (2.0x) and Pan (+0.1) to UV
+						// Start at center: uv = (0.5, 0.5)
+						// Shift origin to center: (0.5 - 0.5) = 0.0
+						// Divide by zoom (2.0):    0.0 / 2.0 = 0.0
+						// Shift back + add pan:    0.0 + 0.5 + 0.1 = 0.6
+						let zoomedUV = (uv - 0.5) / meta.zoom + 0.5 + meta.pan;
+
+						// 3. Pick Texture A or B using screenX (0.5) vs splitX (0.375)
+						// 0.5 is NOT < 0.375, so this pixel draws Texture B at UV (0.6, 0.5)
+						if (screenX < meta.splitX) {
+							return textureSample(texA, s, zoomedUV);
+						}
+						return textureSample(texB, s, zoomedUV);
+					}
+					*/
+				})()
+				const draw = (context) => {
+					// branch based on runtime instructions, append instructions to context?
+					// instructions needed isDirty for reconstruction
+					// viewbox actions move compare zoom as metabuffer when?
+
+					let encoder = _device.createCommandEncoder()
+					let pass = encoder.beginRenderPass({
+						colorAttachments: [{
+							view: _context.getCurrentTexture().createView(),
+							loadOp: 'clear',
+							storeOp: 'store'
+						}]
+					})
+					pass.setPipeline(_pipeline)
+					pass.setBindGroup(0, _bindGroup)
+					pass.draw(3)
+					pass.end
+					_device.queue.submit([encoder.finish()])
+				}
+				return {draw}
+			})()
+		})()
+		return {runtime}
+	})()
 </script>
