@@ -16,7 +16,7 @@ Structure:
         x
         y
         
-        colormanagment
+        colormanagement
             tonemap
             look
             exposure

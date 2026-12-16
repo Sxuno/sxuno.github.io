@@ -35,7 +35,7 @@ engine = (function() {
 		content : 'content/'
 	}
 
-	const log = { // TODO: make instance for privat scope gc and improve memory alloc
+	const log = { // TODO: make instance for private scope gc and improve memory alloc
 		infos : true,
 		info : function(string) {
 			let delta = Temporal.Now ? Temporal.Now.plainTimeISO() : new Date().toISOString()

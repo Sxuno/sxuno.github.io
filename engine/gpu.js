@@ -138,7 +138,7 @@ engine.gpu = (function() {
 			}
 			/* register binding */
 			_sampler = _device.createSampler({
-				label: `sampe method ${method}`,
+				label: `sample method ${method}`,
 				magFilter: method,
 				minFilter: method
 			})

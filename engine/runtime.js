@@ -75,7 +75,7 @@ engine.runtime = (function () {
 		engine.STATS.fps = 1/(engine.STATS.frametime/1000)
 		for(let c = 0; c < _context.length; c++) {
 			let encoder = _device.createCommandEncoder()
-			// Defered Drawcalls
+			// Deferred Drawcalls
 			engine.pipeline.depthpass.draw(_device, _context[c])
 			engine.pipeline.basepass.draw(encoder, _context[c])
 			engine.pipeline.shadowpass.draw(encoder, _context[c])

@@ -5,7 +5,7 @@
 # Camera
 
 ### fallback
-camera automticly defaults to if active camera exists
+camera automatically defaults to if active camera exists
 - no camera in filter limit
 - no camera selected 
 

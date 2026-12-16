@@ -124,7 +124,7 @@ engine.runtime = (function() {
 		engine.STATS.fps = 1/(engine.STATS.framedelta/1000)
 
 		// DRAWCALLS
-		// use seperate loops for webgpunotsupported?
+		// use separate loops for webgpunotsupported?
 		// dispatch worker for scene graph update? 
 		for (let i = 0; i < _context.length; i++) {
 			if(_visibility[i]) {

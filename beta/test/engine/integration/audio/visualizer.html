@@ -8,10 +8,10 @@
 	engine.eventdispatcher = new EventTarget()
 	engine.log.event = (string)=>{console.log(string)}
 	engine.PATH = new Object
-	engine.PATH.root = './../../src/engine/'
+	engine.PATH.root = './../../engine/'
 </script>
 <!-- subsystem -->
-<script src = './../../src/engine/GUI/controller.js'></script>
+<script src = './../../engine/GUI/controller.js'></script>
 <!-- TEST -->
 <script>
 	const test = new Object
@@ -21,7 +21,7 @@
 		channel : {
 			speaker : {
 			init : () => {console.log('init speaker channel')},
-			syntesize : () => {}
+			synthesize : () => {}
 			},
 			listener : {
 			init : () => {console.log('init microphone channel')},
@@ -123,7 +123,7 @@ async function audioOut() {
 async function switchAudioOutputDevice(audioCtx, targetDeviceName) {
   try {
 	// 1. Enumerate all audio devices plugged into the computer
-	let test = await navigator.permissions.query({name: 'enumerateDevies'})
+	let test = await navigator.permissions.query({name: 'enumerateDevices'})
 	console.log(test)
 	const devices = await navigator.mediaDevices.enumerateDevices();
 	const audioOutputs = devices.filter(device => device.kind === 'audiooutput');

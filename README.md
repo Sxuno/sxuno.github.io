@@ -5,7 +5,7 @@
 this page ([sxuno.github.io](https://sxuno.github.io)) is all about my personal journey and projects i create,  
 everything this page uses and presents is created from scratch based on  
 an autodidactic rnd workflow.  
-Tools and workflows created for it are available to use for anyone intrested.  
+Tools and workflows created for it are available to use for anyone interested.  
 
 ### note
 This repository contains experimental samples for the WebGPU-Engine project.
@@ -25,13 +25,13 @@ See [LICENSE](./LICENSE.txt) for details.
 ```
 ### Project overview
 ```
-    ml-research-server              >>> multiprocess device and task managment application
+    ml-research-server              >>> multiprocess device and task management application
     spatial-frame-reconstruction    >>> neural network upscaler
     webgpu-engine                   >>> javascript browser render engine
     webgpu-export                   >>> blender data mapping exporter for webgpu-engine
     database-manager                >>> dynamic database routing
     vsc-UnrealRefSense              >>> unreal macro linter
-    OrbitalControlSystem            >>> prototype for actor/pcg rebaseing
+    OrbitalControlSystem            >>> prototype for actor/pcg rebasing
 ```
 
 ## Workspace Tools

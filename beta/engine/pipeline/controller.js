@@ -24,7 +24,7 @@ engine.pipeline = (function() {
 	let _buffer // unused
 
 	// RENDERER
-	// NOTE : renderer imidiate invoke || execution at controller init
+	// NOTE : renderer immediate invoke || execution at controller init
 	const renderer = {
 		rasterizer :  (function (){
 			let _readystate = 0 // namespace override local		
@@ -88,7 +88,7 @@ engine.pipeline = (function() {
 						
 						if (_pass === -1) {
 							engine.log.event(`pipeline init ${namespace[0]}`)
-							engine.debug.war(`pipeline controller link ${namespace[0]}`)
+							engine.debug?.log(`pipeline controller link ${namespace[0]}`)
 							
 							engine.pipeline[namespace[0]] = engine.pipeline[namespace[0]] || new Object()
 						} 
@@ -98,13 +98,13 @@ engine.pipeline = (function() {
 							console.log('namespace', engine.pipeline[namespace[0]])
 							console.log('pass', _pass)
 						}						
-						engine.debug.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
+						engine.debug?.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
 						await engine.utils.scr.load(`engine/pipeline/${_passes[view][i]}.js`)
 					}
 					if(typeof(engine.pipeline[namespace[0]][namespace[1]]) === 'undefined'){
-						engine.debug.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
+						engine.debug?.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
 						await engine.utils.scr.load(`engine/pipeline/${_passes[view][i]}.js`) 
-						// TODO: switch = imidiate await || batch await after init complete
+						// TODO: switch = immediate await || batch await after init complete
 						// DEBUG pass namespaces here
 					}
 				}
@@ -176,20 +176,20 @@ engine.pipeline = (function() {
 						
 						if (_pass === -1) {
 							engine.log.event(`pipeline init ${namespace[0]}`)
-							engine.debug.war(`pipeline controller link ${namespace[0]}`)
+							engine.debug?.war(`pipeline controller link ${namespace[0]}`)
 							
 							engine.pipeline[namespace[0]] = engine.pipeline[namespace[0]] || new Object()
 						} 
 						if (_pass !== -1 && engine.pipeline[namespace[0]] === undefined) {
 							await controller[_descriptor.findIndex(type => type.renderer === namespace[0])].init()
 						}						
-						engine.debug.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
+						engine.debug?.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
 						await engine.utils.scr.load(`engine/pipeline/${_passes[view][i]}.js`)
 					}
 					if(typeof(engine.pipeline[namespace[0]][namespace[1]]) === 'undefined'){
-						engine.debug.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
+						engine.debug?.log(`register ${[namespace[0]]} ${[namespace[1]]}`)
 						await engine.utils.scr.load(`engine/pipeline/${_passes[view][i]}.js`) 
-						// TODO: switch = imidiate await || batch await after init complete
+						// TODO: switch = immediate await || batch await after init complete
 						// DEBUG pass namespaces here
 					}
 				}

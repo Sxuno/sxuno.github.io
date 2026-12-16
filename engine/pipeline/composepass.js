@@ -27,7 +27,7 @@ engine.pipeline.composepass = (function () {
             layout: _bindGroupLayout,
             entries: [
                 { binding: 0, resource: device.createSampler({
-                    label: `sampe method nearest`,
+                    label: `sample method nearest`,
                     magFilter: 'nearest',
                     minFilter: 'nearest'
 			    })},

@@ -3,7 +3,7 @@
 // CONCEPT : 
 // 				wrap in iife 
 //				rework traversal to reusable flagbased methods
-// 				keep logic privat
+// 				keep logic private
 // 				export classes only
 
 class ONNXWeightBuffer {

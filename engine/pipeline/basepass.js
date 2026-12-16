@@ -79,7 +79,7 @@ engine.pipeline.basepass = (function () {
 				materialSlotOffset += mesh.materials.length
 			}
 			// BUFFER GLOBAL
-			// TODO: update to call buffer through buffer id <context<buffer> instead of multible vars
+			// TODO: update to call buffer through buffer id <context<buffer> instead of multiple vars
 			_buffer[i] = new Object
 			_buffer[i].metadata = engine.gpu.buffer.metadata.create(_data[i].metadata) // GPUBufferUsage.UNIFORM
 			_buffer[i].material = {}

@@ -31,7 +31,7 @@ engine.scene = (function() {
 	async function info() {
 		await load(engine.PATH.content+'info.js')
 	}
-	async function data(){ // TODO: // .branch experimental :: .optimize logic namespaces .extend priority presistent
+	async function data(){ // TODO: // .branch experimental :: .optimize logic namespaces .extend priority persistent
 		for(let i = 0, len = engine.runtime.descriptor().length; i < len; i++) {
 			let scene = engine.runtime.descriptor()[i].scene
 			let infoID = engine.scene.info.findIndex(element => element.name === scene)
@@ -72,7 +72,7 @@ engine.scene = (function() {
 			// context loader
 			if(!_readystate) {
 				engine.log.event('scene init')
-				// scene info // Change to metadata .add priority .preload image .presistant
+				// scene info // Change to metadata .add priority .preload image .persistent
 				engine.debug?.timer.start('scene info')
 				engine.scene.info = new Array
 				await info()

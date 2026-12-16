@@ -56,7 +56,7 @@ engine.warnings = true
 ```
 ### eventdispatcher
 ```
-engine.eventdispater.addEventlistener('event', () => {callback})
+engine.eventdispatcher.addEventListener('event', () => {callback})
 ```
 #### events
 - 'InitCore'
@@ -76,7 +76,7 @@ engine.eventdispater.addEventlistener('event', () => {callback})
 +docs/engine/pipeline/[`shadowpass`](./engine/pipeline/shadowpass.md)  
 
 +docs/engine/[`scene`](./engine/scene.md)  
-+docs/engine/scene/[`info`](.engine/scene/info.md)  
++docs/engine/scene/[`info`](./engine/scene/info.md)  
 +docs/engine/scene/[`data`](./engine/scene/data.md)  
 +docs/engine/scene/[`graph`](./engine/scene/graph.md)  
 

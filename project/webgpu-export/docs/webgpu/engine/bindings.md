@@ -4,9 +4,9 @@
 ```
 structure
 
-    custom html atrribue  = instruction(target, eventmethod, arg)
+    custom html attribute  = instruction(target, eventmethod, arg)
 
-    webgpuengine = 'bind(<<htmlobject>atribute/style>, <engine.binding>, <arg>)'
+    webgpuengine = 'bind(<<htmlobject>attribute/style>, <engine.binding>, <arg>)'
 ```
 ### instruction
 bind  

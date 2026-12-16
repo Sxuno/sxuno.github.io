@@ -7,8 +7,8 @@
             globalize flex container
             globalize position relative
             rework nav and footer namespaces
-            seperate noscript
-            seperate page specifics
+            separate noscript
+            separate page specifics
             update z-index handling
 */
 
@@ -186,8 +186,8 @@ label a { display: inline;}
         #localnetworkserver {height: 150px;}
         #dynamicdatabaseviewer {height: 150px;}
 
-    /* orbitcontrollsystem */
-    #orbitalcontrollsystem {width:800px;}
+    /* orbitcontrolsystem */
+    #orbitalcontrolsystem {width:800px;}
 
     /* wegpu-export */
     #webgpu-export {width:1080px;}
@@ -252,7 +252,7 @@ label a { display: inline;}
         #vsc {height:200px}
         #AActor {height: 400px}
         #cppclass {height: 400px}
-        #BOrbitalControllSystem {height: 400px}
+        #BOrbitalControlSystem {height: 400px}
 
 
 /* old :: dependency window overlay */

@@ -6,7 +6,7 @@
 	<style>
 		:root {--aspect-width: 1440px;}
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
-		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
+		.configuration input:last-child{direction: rtl;position: absolute; right: 5px; display: none;}
 		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
 		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
@@ -62,6 +62,25 @@
 </section>
 <script>
 	// WebWorker FRAME
+	let sfr
+	if (window.location.protocol === 'file:') {
+		let input = document.querySelector('.configuration input:last-child')
+		input.style.display = 'flex'
+		input.onchange = async() => {
+			let buffer = await input.files[0].arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		}
+	} else {
+		(async function() {
+			let response = await fetch('./../../project/spatial-frame-reconstruction/download/sfr-model.onnx')
+			let buffer = await response.arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		})()
+	}
 	const viewbox = (function() {
 		let _size
 		let _rt
@@ -114,7 +133,7 @@
 			_ctx.filter = 'none'
 			document.querySelector('.comparison').style.display = 'flex'
 		}
-		// execution controll
+		// execution control
 		const init = async (context) => {
 			let viewbox = document.querySelector('.viewbox') // parentscope?
 			// reset comparison
@@ -128,7 +147,7 @@
 				_rt.height = size * (9/16)
 				_ctx = _rt.getContext('2d')
 			}
-			_source = context // lifetime placholder
+			_source = context // lifetime placeholder
 			_ctx.clearRect(0,0, size,size*(9/16))
 			_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
 		}

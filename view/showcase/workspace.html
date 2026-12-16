@@ -58,7 +58,7 @@
 				#vsc { background-image: url('./../../media/image/vsc.png'); width: 100%; }
 				#AActor { background-image: url('./../../media/image/AActor.png'); width: 100%; }
 				#cppclass { background-image: url('./../../media/image/cppclass.png'); width: 100%; }
-				#BOrbitalControllSystem { background-image: url('./../../media/image/BOrbitalControllSystem.png'); width: 100%; }
+				#BOrbitalControlSystem { background-image: url('./../../media/image/BOrbitalControlSystem.png'); width: 100%; }
 			</style>
 		</noscript>
 	</head>
@@ -188,7 +188,7 @@
 									-ModuleWithSuffix = '$plugin,3603'
 								local status=$?
 								if [ $status -ne 0 ]; then
-									echo 'Plugin build failed. Returing to menu...'
+									echo 'Plugin build failed. Returning to menu...'
 									read -n1 -p 'Press any key to continue...'
 									return 1
 								fi
@@ -342,7 +342,7 @@
 						</div>
 					</div>
 					<div class = 'f11-40'>
-						<div id = 'BOrbitalControllSystem' data-type = 'png' class = 'media box-shadow-border animation-hover-background'>
+						<div id = 'BOrbitalControlSystem' data-type = 'png' class = 'media box-shadow-border animation-hover-background'>
 							<label>Visualization to prototype coordinate rebasing.</label>
 							<div class = 'ambient-gradient-top-bottom'></div>
 						</div>

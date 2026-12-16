@@ -30,7 +30,7 @@ engine.GUI.element.input = (function(){
 	const construct = async function() {}
 	//gui.init({[elements], [[attributes]], [parent], [style]})
 	const destroy = function() {}
-	// gui.destory([{[pointer], [arg], [value]}]) // switch object && array
+	// gui.destroy([{[pointer], [arg], [value]}]) // switch object && array
 
 	const set = function() {}
 	// gui.set([{[pointer], [arg], [value]}]) // switch object && array

@@ -63,7 +63,7 @@ engine.warnings = true
 ```
 ## eventdispatcher
 ```
-engine.eventdispater.addEventlistener('event', () => {})
+engine.eventdispatcher.addEventListener('event', () => {})
 ```
 #### events
 - 'InitCore'

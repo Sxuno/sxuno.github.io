@@ -275,7 +275,7 @@ For `LEN_DELIMITED`, the payload column distinguishes string/bytes, nested messa
 |---:|---|---|---|---|
 | 1 | axis | 0 (VARINT) | int64 — tensor dimension/axis | Missing |
 | 2 | simple_sharding | 2 (LEN_DELIMITED) | SimpleShardedDimProto — simple partitioning description | Missing |
-| 3 | same dimensión (reserved/verify schema) | — | Not listed as an active field here | Not checked |
+| 3 | same dimension (reserved/verify schema) | — | Not listed as an active field here | Not checked |
 
 ## SimpleShardedDimProto
 
