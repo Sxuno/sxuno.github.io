@@ -1,12 +1,13 @@
 <head>
 	<title>SFR Webworker STREAM</title>
 	<script src = './../ONNXProtoBuffer.js'></script>
+	<link rel = 'icon' type = 'image/x-icon' href = './../../media/icon/worksample.svg'>
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
 		:root {--aspect-width: 1080px;}
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
-		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
+		.configuration input:last-child{direction: rtl;position: absolute; right: 5px; display: none;}
 		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
 		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
@@ -66,12 +67,23 @@
 <script>
 	// WebWorker STREAM
 	let sfr
-	let input = document.querySelector('input[type=file]')
-	input.onchange = async() => {
-		let buffer = await input.files[0].arrayBuffer()
-		let bytes = new Uint8Array(buffer)
-		sfr = new ONNXWeightBuffer
-		sfr.src = bytes
+	if (window.location.protocol === 'file:') {
+		let input = document.querySelector('.configuration input:last-child')
+		input.style.display = 'flex'
+		input.onchange = async() => {
+			let buffer = await input.files[0].arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		}
+	} else {
+		(async function() {
+			let response = await fetch('./../../project/spatial-frame-reconstruction/download/sfr-model.onnx')
+			let buffer = await response.arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		})()
 	}
 	let _rt
 	_rt = document.querySelector('.renderer canvas')
@@ -81,8 +93,15 @@
 	const viewbox = (function() {
 		let _eventdispatcher = new EventTarget // placeholder
 		// modules
+		const runtime = (function() {
+			const webworker = (function() {})
+			return {webworker}
+		})
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
+			function init(context) {
+				// context based entries :: stream = weights switch static / dynamic || as model configuration
+			}
 			function display() {
 				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex'}
 				else {_menu.style.display = 'none'}
@@ -104,6 +123,47 @@
 			document.querySelector('.stats button').onclick = (event) => display() 
 			return {display}
 		})()
+		// profiler concept
+		const profiler = (function(){
+			const workerFN = () => {
+				const CMD = {INIT: 0,UPDATE: 1}
+				let isdirty = null // queue gate
+				let ctx = null
+				let buffer = null // buffer[0] as offset
+				self.onmessage = (msg) => {
+					switch(msg.data.type){
+						case CMD.UPDATE:
+							ctx.beginPath()
+							ctx.moveTo(0, buffer[buffer[0]])
+							let offset = buffer[0] 
+							let length = buffer.length+offset
+							let cursor
+							for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
+								cursor = (i < buffer.length) ? i : i - buffer.length-1
+								ctx.lineTo(cursor, buffer[cursor])
+							}
+							ctx.stroke()
+							break
+						case CMD.INIT:
+							ctx = msg.data.canvas.getContext('2d')
+							buffer = msg.data.buffer
+							break
+					}
+				}
+			}
+			const code = `(${workerFN.toString()})()`
+			const blob = new Blob([code], {type: 'application/javascript'})
+			// init
+			const init = function(rendertarget) { // Not working yet should throw error buffer[0] is undefined
+				let worker = new Worker(URL.createObjectURL(blob))
+				let offscreen = rendertarget.transferControlToOffscreen()
+				worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
+			}
+			return {init} 
+		})()		
+		// methods
+		const render = () => {}
+		const init = () => {}
 		// init // pointer mapping
 		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
 			if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'move'}
@@ -117,47 +177,7 @@
 				console.log('pointer zoom => callback(canvas update) pointer default')
 			}
 		})
-		return {settings, stats}
-	})()
-	// ----------------
-	// profiler concept
-	// ----------------
-	const profiler = (function(){
-		const workerFN = () => {
-			const CMD = {INIT: 0,UPDATE: 1}
-			let isdirty = null // queue gate
-			let ctx = null
-			let buffer = null // buffer[0] as offset
-			self.onmessage = (msg) => {
-				switch(msg.data.type){
-					case CMD.UPDATE:
-						ctx.beginPath()
-						ctx.moveTo(0, buffer[buffer[0]])
-						let offset = buffer[0] 
-						let length = buffer.length+offset
-						let cursor
-						for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
-							cursor = (i < buffer.length) ? i : i - buffer.length-1
-							ctx.lineTo(cursor, buffer[cursor])
-						}
-						ctx.stroke()
-						break
-					case CMD.INIT:
-						ctx = msg.data.canvas.getContext('2d')
-						buffer = msg.data.buffer
-						break
-				}
-			}
-		}
-		const code = `(${workerFN.toString()})()`
-		const blob = new Blob([code], {type: 'application/javascript'})
-		// init
-		const init = function(rendertarget) { // Not working yet should throw error buffer[0] is undefined
-			let worker = new Worker(URL.createObjectURL(blob))
-			let offscreen = rendertarget.transferControlToOffscreen()
-			worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
-		}
-		return {init} 
+		return {init, render, runtime, settings, stats}
 	})()
 	// ---------
 	//  MediaStreamTrackProcessor Test 

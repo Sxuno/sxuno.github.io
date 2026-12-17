@@ -98,6 +98,9 @@
 
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
+			function init(context) {
+				// context based entries :: stream = weights switch static / dynamic || as model configuration
+			}
 			function display() {
 				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex' }
 				else {_menu.style.display = 'none'}
@@ -173,7 +176,7 @@
 				console.log('pointer zoom => callback(canvas update) pointer default')
 			}
 		})
-		return {init, runtime, stats, render}
+		return {init, render, runtime, settings, stats}
 	})()
 	const demo = (function() {
 		const source = {

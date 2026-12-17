@@ -133,7 +133,7 @@
 						}
 						@fragment
 						fn fs_main() -> @location(0) vec4f {
-							return vec4f(0.0, 0.0, 0.2, 1.0); // green rectangle
+							return vec4f(0.0, 0.0, 0.2, 1.0);
 						}
 						`
 				})
@@ -178,6 +178,9 @@
 		})()
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
+			function init(context) {
+				// context based entries :: stream = weights switch static / dynamic || as model configuration
+			}
 			function display() {
 				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex' }
 				else {_menu.style.display = 'none'}
@@ -222,7 +225,7 @@
 				console.log('pointer zoom => callback(canvas update) pointer default')
 			}
 		})
-		return {init, render, runtime}
+		return {init, render, runtime, settings, stats}
 	})()
 	const demo = (function() {
 		const source = {
