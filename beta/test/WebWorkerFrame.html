@@ -1,6 +1,7 @@
 <head>
 	<title>SFR Webworker FRAME</title>
 	<script src = './../ONNXProtoBuffer.js'></script>
+	<link rel = 'icon' type = 'image/x-icon' href = './../../media/icon/worksample.svg'>
 	<link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
 	<style>
@@ -87,6 +88,14 @@
 		let _ctx
 		let _source
 		// modules
+		const runtime = (function() {
+			const webworker = (function() {
+				const draw = () => {}
+				return {draw}
+			})()
+			return {webworker}
+		})()
+
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
 			function display() {
@@ -118,7 +127,7 @@
 			// target slider = viewbox slider move
 			// target viewbox = move image
 		}
-		const draw = () => {
+		const render = () => {
 			if(!_ctx) {return}
 			_ctx.clearRect(0,0, size, size*(9/16))
 			_ctx.drawImage(_source,
@@ -164,7 +173,7 @@
 				console.log('pointer zoom => callback(canvas update) pointer default')
 			}
 		})
-		return {init, stats, draw}
+		return {init, runtime, stats, render}
 	})()
 	const demo = (function() {
 		const source = {
@@ -182,7 +191,7 @@
 				source.src = url
 			}
 		}
-		const exec = () => {viewbox.draw()}
+		const exec = () => {viewbox.render()}
 		return {source, exec}
 	})()
 	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	

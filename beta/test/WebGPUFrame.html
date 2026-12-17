@@ -1,12 +1,13 @@
 <head>
     <title>SFR WebGPU FRAME</title>
+	<link rel = 'icon' type = 'image/x-icon' href = './../../media/icon/worksample.svg'>
     <script src = './../ONNXProtoBuffer.js'></script>
     <link rel = 'stylesheet' href = './../../beta/style.css'>
 	<link rel = 'stylesheet' href = './../../theme/default/media.css'>
-    <style>
+	<style>
 		:root {--aspect-width: 1440px;}
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
-		.configuration input:last-child{direction: rtl;position: absolute; right: 5px;}
+		.configuration input:last-child{direction: rtl;position: absolute; right: 5px; display: none;}
 		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
 		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5);display: none;flex-direction: column;}
 		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
@@ -22,7 +23,7 @@
 		.configuration {display:flex; align-items: center; height: 28px;padding-top:2px;background-color: var(--bg-color-overlay);border-bottom: 1px solid var(--color-invert)}
 		.exec {display: flex;}
 		.exec button {padding: 10px; margin: 0px auto 20px; border-radius: 5px;}
-    </style>
+	</style>
 </head>
 <!-- body -->
 <section class = 'configuration'>
@@ -81,44 +82,38 @@
 			sfr.src = bytes
 		})()
 	}
-	const viewbox = (async function() {
+	const viewbox = (function() {
 		let _size
+		let _rt
 		let _source
 		// modules
 		const runtime = (async function() {
-			const webgpu = (async function() {
+			const webgpu = (async function() { // next step: deferre init after viewbox
+				// concept : write as one block? to have reference/sample for later modular engine integration?
 				let _adapter
 				let _device
 				let _format
 				let _context
-				// DEVICE SETUP
+				// DEVICE // TODO: SETUP DEVICE PREEMPTIVE to avoid profiler overhead in viewbox init
 				_adapter = await navigator.gpu?.requestAdapter()
 				if(!_adapter) return
 				_device = await _adapter.requestDevice()
 				if(!_device) return
 				_format = navigator.gpu.getPreferredCanvasFormat()
-				// CONTEXT STEUP
-				_context = document.createElement('canvas')
-				document.querySelector('.viewbox').append(_context)
-				_context = _context.getContext('webgpu')
+				// CONTEXT
+				_rt = document.createElement('canvas') // workaround for missing runtime init
+				document.querySelector('.viewbox').append(_rt) // workaround for missing runtime init
+				_context = _rt.getContext('webgpu')
 				_context.configure({
 					device: _device,
 					format: _format,
-					alphaMode: 'opaque' // premultiplied
+					alphaMode: 'premultiplied'
 				})
-				_context.canvas.width = 1440
-				_context.canvas.height = 1440 * (9/16)
-
-				const vertices = new Float32Array([
-					-0.5, -0.5, // bottom left
-					0.5, -0.5, // bottom right
-					0.5,  0.5, // top right
-					-0.5,  0.5  // top left
-				])
-				const indices = new Uint16Array([
-					0, 1, 2,
-					0, 2, 3
-				])
+				_context.canvas.width = 1440 // get from viewbox
+				_context.canvas.height = 1440 * (9/16) // get from viewbox
+				// BUFFER
+				const vertices = new Float32Array([-0.5,-0.5, 0.5,-0.5, 0.5,0.5, -0.5, 0.5])
+				const indices = new Uint16Array([0, 1, 2, 0, 2, 3])
 				const vertexBuffer = _device.createBuffer({
 					size: vertices.byteLength,
            			usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
@@ -129,19 +124,20 @@
 					usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
 				})
 				_device.queue.writeBuffer(indexBuffer, 0, indices)
+				// SHADER
 				const shaderModule = _device.createShaderModule({
 					code: `
 						@vertex
 						fn vs_main(@location(0) pos: vec2f) -> @builtin(position) vec4f {
 							return vec4f(pos, 0.0, 1.0);
 						}
-
 						@fragment
 						fn fs_main() -> @location(0) vec4f {
 							return vec4f(0.0, 0.0, 0.2, 1.0); // green rectangle
 						}
-						`	
+						`
 				})
+				// PIPELINE
 				const _pipeline = _device.createRenderPipeline({
 					layout: 'auto',
 					vertex: {
@@ -162,13 +158,14 @@
 				})
 				_descriptor = {
 					colorAttachments: [{
-						clearValue: {r: 0, g: 0, b: 0, a: 1},
+						view: _context.getCurrentTexture().createView(),
 						loadOp: 'clear',
 						storeOp: 'store',
+						clearValue: {r: 0, g: 0, b: 0, a: 0},
 					}]
 				}
+				// DRAW
 				const commandEncoder = _device.createCommandEncoder()
-				_descriptor.colorAttachments[0].view = _context.getCurrentTexture().createView()
 				const passEncoder = commandEncoder.beginRenderPass(_descriptor)
 				passEncoder.setPipeline(_pipeline)
 				passEncoder.setVertexBuffer(0, vertexBuffer)
@@ -177,6 +174,7 @@
 				passEncoder.end()
 				_device.queue.submit([commandEncoder.finish()])
 			})()
+			return {webgpu}
 		})()
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
@@ -202,12 +200,28 @@
 			return {display}
 		})()
 		// methods
-		const render = () => {}
+		const render = () => {
+			document.querySelector('.comparison').style.display = 'flex'
+		}
 		// execution control
 		const init = async(context) => {
 			let viewbox = document.querySelector('.viewbox')
-
+			// workaround for missing runtime init
+			stats.display()
 		}
+		// init // pointer mapping
+		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
+			if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
+		})
+		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {
+			if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'default'}	
+		})
+		document.querySelector('.viewbox').addEventListener('wheel', (event) => {
+			if(event.target === _rt) {
+				event.preventDefault()
+				console.log('pointer zoom => callback(canvas update) pointer default')
+			}
+		})
 		return {init, render, runtime}
 	})()
 	const demo = (function() {
