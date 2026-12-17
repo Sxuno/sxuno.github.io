@@ -82,97 +82,153 @@
 		})()
 	}
 	const viewbox = (async function() {
-		let _adapter
-		let _device
-		let _format
-		let _context
-
-		_adapter = await navigator.gpu?.requestAdapter()
-		if(!_adapter) return
-		_device = await _adapter.requestDevice()
-		if(!_device) return
-		_format = navigator.gpu.getPreferredCanvasFormat()
-
-		_context = document.createElement('canvas')
-		document.querySelector('.viewbox').append(_context)
-		_context = _context.getContext('webgpu')
-		_context.configure({
-			device: _device,
-			format: _format,
-			alphaMode: 'opaque'
-		})
-		// canvas.width
-		// canvas.height
+		let _size
+		let _source
+		// modules
 		const runtime = (async function() {
 			const webgpu = (async function() {
-				
-				const pipeline = (async function(img /*placeholder*/) {
-					let _pipeline
-					let _bindGroup
-
-					// as default? or check for suport of methods first?
-					_device.queue.copyExternalImageToTexture(
-						{source: img},
-						{texture: _texture},
-						[img.natrualWidth, img.natrualHeight]
-					)
+				let _adapter
+				let _device
+				let _format
+				let _context
+				// DEVICE SETUP
+				_adapter = await navigator.gpu?.requestAdapter()
+				if(!_adapter) return
+				_device = await _adapter.requestDevice()
+				if(!_device) return
+				_format = navigator.gpu.getPreferredCanvasFormat()
+				// CONTEXT STEUP
+				_context = document.createElement('canvas')
+				document.querySelector('.viewbox').append(_context)
+				_context = _context.getContext('webgpu')
+				_context.configure({
+					device: _device,
+					format: _format,
+					alphaMode: 'opaque' // premultiplied
 				})
-				const shader = (async function() {
-					// NOTE : sfr shader 2 types :: dynamic weights && static weights
-					// 			allow switch at runtime?
+				_context.canvas.width = 1440
+				_context.canvas.height = 1440 * (9/16)
 
-					/* AI sample for image mapping
-					@vertex
-					fn vs(@location(0) pos: vec2f, @location(1) uv: vec2f) -> Out {
-						// pos = (1.0, 1.0), aspectScale = (1.0, 0.666)
-						let scaledPos = pos * meta.aspectScale; 
-						// scaledPos becomes (1.0, 0.666) -> fits full width, leaves black bars top/bottom
-						return Out(vec4f(scaledPos, 0.0, 1.0), uv);
-					}
-					@fragment
-					fn fs(@builtin(position) fragCoord: vec4f, @location(0) uv: vec2f) -> @location(0) vec4f {
-						// 1. Check split against SCREEN position (not zoomed UV!)
-						// fragCoord.x = 400.0, canvasWidth = 800.0 -> screenX = 0.5
-						let screenX = fragCoord.x / meta.canvasWidth;
-
-						// 2. Apply Zoom (2.0x) and Pan (+0.1) to UV
-						// Start at center: uv = (0.5, 0.5)
-						// Shift origin to center: (0.5 - 0.5) = 0.0
-						// Divide by zoom (2.0):    0.0 / 2.0 = 0.0
-						// Shift back + add pan:    0.0 + 0.5 + 0.1 = 0.6
-						let zoomedUV = (uv - 0.5) / meta.zoom + 0.5 + meta.pan;
-
-						// 3. Pick Texture A or B using screenX (0.5) vs splitX (0.375)
-						// 0.5 is NOT < 0.375, so this pixel draws Texture B at UV (0.6, 0.5)
-						if (screenX < meta.splitX) {
-							return textureSample(texA, s, zoomedUV);
+				const vertices = new Float32Array([
+					-0.5, -0.5, // bottom left
+					0.5, -0.5, // bottom right
+					0.5,  0.5, // top right
+					-0.5,  0.5  // top left
+				])
+				const indices = new Uint16Array([
+					0, 1, 2,
+					0, 2, 3
+				])
+				const vertexBuffer = _device.createBuffer({
+					size: vertices.byteLength,
+           			usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+				})
+				_device.queue.writeBuffer(vertexBuffer, 0 , vertices)
+				const indexBuffer = _device.createBuffer({
+					size: indices.byteLength,
+					usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
+				})
+				_device.queue.writeBuffer(indexBuffer, 0, indices)
+				const shaderModule = _device.createShaderModule({
+					code: `
+						@vertex
+						fn vs_main(@location(0) pos: vec2f) -> @builtin(position) vec4f {
+							return vec4f(pos, 0.0, 1.0);
 						}
-						return textureSample(texB, s, zoomedUV);
-					}
-					*/
-				})()
-				const draw = (context) => {
-					// branch based on runtime instructions, append instructions to context?
-					// instructions needed isDirty for reconstruction
-					// viewbox actions move compare zoom as metabuffer when?
 
-					let encoder = _device.createCommandEncoder()
-					let pass = encoder.beginRenderPass({
-						colorAttachments: [{
-							view: _context.getCurrentTexture().createView(),
-							loadOp: 'clear',
-							storeOp: 'store'
+						@fragment
+						fn fs_main() -> @location(0) vec4f {
+							return vec4f(0.0, 0.0, 0.2, 1.0); // green rectangle
+						}
+						`	
+				})
+				const _pipeline = _device.createRenderPipeline({
+					layout: 'auto',
+					vertex: {
+						module: shaderModule,
+						entryPoint: 'vs_main',
+						buffers: [{
+							arrayStride: 8,
+							attributes: [{shaderLocation: 0, offset: 0, format: 'float32x2'
+							}]
 						}]
-					})
-					pass.setPipeline(_pipeline)
-					pass.setBindGroup(0, _bindGroup)
-					pass.draw(3)
-					pass.end
-					_device.queue.submit([encoder.finish()])
+					},
+					fragment: {
+						module: shaderModule,
+						entryPoint: 'fs_main',
+						targets: [{ format: _format}]
+					},
+					primitive: {topology: 'triangle-list'}
+				})
+				_descriptor = {
+					colorAttachments: [{
+						clearValue: {r: 0, g: 0, b: 0, a: 1},
+						loadOp: 'clear',
+						storeOp: 'store',
+					}]
 				}
-				return {draw}
+				const commandEncoder = _device.createCommandEncoder()
+				_descriptor.colorAttachments[0].view = _context.getCurrentTexture().createView()
+				const passEncoder = commandEncoder.beginRenderPass(_descriptor)
+				passEncoder.setPipeline(_pipeline)
+				passEncoder.setVertexBuffer(0, vertexBuffer)
+				passEncoder.setIndexBuffer(indexBuffer, 'uint16')
+				passEncoder.drawIndexed(6)
+				passEncoder.end()
+				_device.queue.submit([commandEncoder.finish()])
 			})()
 		})()
-		return {runtime}
+		const settings = (function() {
+			let _menu = document.querySelector('.settings menu')
+			function display() {
+				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex' }
+				else {_menu.style.display = 'none'}
+			}
+			_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
+			document.querySelector('.settings > button').onclick = (event) => display()
+			return {display}
+		})()
+		const stats = (function() {
+			let _stats = document.querySelector('.stats')
+			let _settings = document.querySelector('.settings input')
+			function display() {
+				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
+				else {
+					_stats.style.display = 'none'
+					_settings.checked = false
+				}
+			}
+			document.querySelector('.stats button').onclick = (event) => display() 
+			return {display}
+		})()
+		// methods
+		const render = () => {}
+		// execution control
+		const init = async(context) => {
+			let viewbox = document.querySelector('.viewbox')
+
+		}
+		return {init, render, runtime}
 	})()
+	const demo = (function() {
+		const source = {
+			init : async (context) => {
+				let bits = await context.files[0].arrayBuffer()
+				let bytes = new Uint8Array(bits)
+				let blob = new Blob([bytes], {type: 'image/png'})
+				let url = URL.createObjectURL(blob)
+				let source
+				source = new Image()
+				source.onload = () => {
+					URL.revokeObjectURL(source.src)
+					viewbox.init(source) 
+				}
+				source.src = url
+			}
+		}
+		const exec = () => {viewbox.render()}
+		return {source, exec}
+	})()
+	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
+	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
