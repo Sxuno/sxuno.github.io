@@ -41,7 +41,7 @@
 				maximize
 				<button>
 					<svg width = '12px' viewBox = '0 0 24 24' xmlns = 'http://www.w3.org/2000/svg'>
-        				<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+        				<path fill = 'none' stroke = 'currentColor' stroke-width = '2.2' stroke-linecap = 'round' stroke-linejoin = 'round' d = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'></path>
 					</svg>
 				</button>
 			</li>
@@ -91,12 +91,15 @@
 	_rt.canvas.width = 1080
 	_rt.canvas.height = _rt.canvas.width * 0.5625 
 	const viewbox = (function() {
-		let _eventdispatcher = new EventTarget // placeholder
+		let _size
+		let _rendertarget
+		let _source
+		let _viewbox
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {})
 			return {webworker}
-		})
+		})()
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
 			function init(context) {
@@ -120,11 +123,12 @@
 					_settings.checked = false
 				}
 			}
+			const input = {}
+			const output = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
-			return {display}
+			return {display, input, output}
 		})()
-		// profiler concept
-		const profiler = (function(){
+		const profiler = (function(){ // concept
 			const workerFN = () => {
 				const CMD = {INIT: 0,UPDATE: 1}
 				let isdirty = null // queue gate
@@ -162,22 +166,45 @@
 			return {init} 
 		})()		
 		// methods
-		const render = () => {}
-		const init = () => {}
-		// init // pointer mapping
-		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
-			if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'move'}
-		})
-		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {
-			if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'default'}
-		})
-		document.querySelector('.viewbox').addEventListener('wheel', (event) => {
-			if(event.target === _rt.canvas) {
-				event.preventDefault()
-				console.log('pointer zoom => callback(canvas update) pointer default')
+		const zoom = () => { 
+			// max zoom 3x3 x2 to inspect kpn result?
+		}
+		const move = () => {
+			// target viewbox : move image position
+		}
+		const wipe = () => {
+			// target slider : viewbox slider move
+		}
+		const render = () => {
+			document.querySelector('.comparison').style.display = 'flex'
+			// runtime.webworker.draw()
+		}
+		const init = (async (context) => {
+			_viewbox = document.querySelector('.viewbox')
+			// pointer mapping
+			_viewbox.addEventListener('mousedown', (event) => {
+				if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'move'}
+			})
+			_viewbox.addEventListener('mouseup', (event) => {
+				if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'default'}
+			})
+			_viewbox.addEventListener('wheel', (event) => {
+				if(event.target === _rt.canvas) {
+					event.preventDefault()
+					console.log('pointer zoom => callback(canvas update) pointer default')
+				}
+			})
+			async function loadhandler(context) {
+				console.log('viewbox loadhandler')
 			}
-		})
+			return loadhandler
+		})()
+
 		return {init, render, runtime, settings, stats}
+	})()
+	const demo = (function() {
+		const exec = () => {viewbox.render()}
+		return {exec}
 	})()
 	// ---------
 	//  MediaStreamTrackProcessor Test 
@@ -275,5 +302,6 @@
 			stream.src = _display
 		}
 		document.querySelector('.configuration button').onclick = (event) => init(event.target)
+		document.querySelector('.exec button').onclick = (event) => demo.exec()
 	}
 </script>

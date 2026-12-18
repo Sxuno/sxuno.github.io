@@ -84,8 +84,10 @@
 	}
 	const viewbox = (function() {
 		let _size
-		let _rt
+		let _rendertarget
+		let _rt // temp
 		let _source
+		let _viewbox
 		// modules
 		const runtime = (async function() {
 			const webgpu = (async function() { // next step: deferre init after viewbox
@@ -199,32 +201,85 @@
 					_settings.checked = false
 				}
 			}
+			const input = {}
+			const output = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
-			return {display}
+			return {display, input, output}
 		})()
+		const profiler = (function(){ // concept
+			const workerFN = () => {
+				const CMD = {INIT: 0,UPDATE: 1}
+				let isdirty = null // queue gate
+				let ctx = null
+				let buffer = null // buffer[0] as offset
+				self.onmessage = (msg) => {
+					switch(msg.data.type){
+						case CMD.UPDATE:
+							ctx.beginPath()
+							ctx.moveTo(0, buffer[buffer[0]])
+							let offset = buffer[0] 
+							let length = buffer.length+offset
+							let cursor
+							for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
+								cursor = (i < buffer.length) ? i : i - buffer.length-1
+								ctx.lineTo(cursor, buffer[cursor])
+							}
+							ctx.stroke()
+							break
+						case CMD.INIT:
+							ctx = msg.data.canvas.getContext('2d')
+							buffer = msg.data.buffer
+							break
+					}
+				}
+			}
+			const code = `(${workerFN.toString()})()`
+			const blob = new Blob([code], {type: 'application/javascript'})
+			// init
+			const init = function(rendertarget) { // Not working yet should throw error buffer[0] is undefined
+				let worker = new Worker(URL.createObjectURL(blob))
+				let offscreen = rendertarget.transferControlToOffscreen()
+				worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
+			}
+			return {init} 
+		})()	
 		// methods
+		const zoom = () => { 
+			// max zoom 3x3 x2 to inspect kpn result?
+		}
+		const move = () => {
+			// target viewbox : move image position
+		}
+		const wipe = () => {
+			// target slider : viewbox slider move
+		}
 		const render = () => {
 			document.querySelector('.comparison').style.display = 'flex'
+			// runtime.webgpu.draw()
 		}
 		// execution control
-		const init = async(context) => {
-			let viewbox = document.querySelector('.viewbox')
-			// workaround for missing runtime init
+		const init = (async(context) => {
+			_viewbox = document.querySelector('.viewbox')
+			// pointer mapping
+			_viewbox.addEventListener('mousedown', (event) => {
+				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
+			})
+			_viewbox.addEventListener('mouseup', (event) => {
+				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'default'}	
+			})
+			_viewbox.addEventListener('wheel', (event) => {
+				if(event.target === _rt) {
+					event.preventDefault()
+					console.log('pointer zoom => callback(canvas update) pointer default')
+				}
+			})
+			// placeholder for missing runtime init
 			stats.display()
-		}
-		// init // pointer mapping
-		document.querySelector('.viewbox').addEventListener('mousedown', (event) => {
-			if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
-		})
-		document.querySelector('.viewbox').addEventListener('mouseup', (event) => {
-			if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'default'}	
-		})
-		document.querySelector('.viewbox').addEventListener('wheel', (event) => {
-			if(event.target === _rt) {
-				event.preventDefault()
-				console.log('pointer zoom => callback(canvas update) pointer default')
+			async function loadhandler() {
+				console.log('viewbox loadhandler')
 			}
-		})
+			return loadhandler
+		})()
 		return {init, render, runtime, settings, stats}
 	})()
 	const demo = (function() {
