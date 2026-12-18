@@ -85,14 +85,11 @@
 			sfr.src = bytes
 		})()
 	}
-	let _rt
-	_rt = document.querySelector('.renderer canvas')
-	_rt = _rt.getContext('2d')
-	_rt.canvas.width = 1080
-	_rt.canvas.height = _rt.canvas.width * 0.5625 
+
 	const viewbox = (function() {
 		let _size
 		let _rendertarget
+		let _rt // temp
 		let _source
 		let _viewbox
 		// modules
@@ -177,10 +174,16 @@
 		}
 		const render = () => {
 			document.querySelector('.comparison').style.display = 'flex'
+			_compare = 1
 			// runtime.webworker.draw()
 		}
 		const init = (async (context) => {
 			_viewbox = document.querySelector('.viewbox')
+			// TODO : change to createElement defere append to runtime.draw
+			_rt = document.querySelector('.renderer canvas')
+			_rt = _rt.getContext('2d')
+			_rt.canvas.width = 1080
+			_rt.canvas.height = _rt.canvas.width * 0.5625 
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
 				if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'move'}
@@ -214,6 +217,7 @@
 	// ---------
 	// rVFC TEST
 	// ---------
+	let _compare
 	if(true){
 		let canvas 
 		let ctx
@@ -247,18 +251,20 @@
 			STATS.renderer.fps = 1 / ( STATS.renderer.framedelta / 1000)
 
 			ctx.clearRect(0,0,canvas.width,canvas.height)
-			// ctx.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight) // use before reconstruct
-			ctx.drawImage(stream.video, 
-				0, 0, stream.video.videoWidth / 2, stream.video.videoHeight,
-				offsetX, offsetY, renderWidth / 2, renderHeight
-			)
-			ctx.filter = 'saturate(0%)'
-			ctx.drawImage(stream.video,
-				stream.video.videoWidth / 2, 0, stream.video.videoWidth , stream.video.videoHeight,
-				offsetX + renderWidth / 2, offsetY, renderWidth, renderHeight
-			)
-			ctx.filter = 'none'
-
+			if(_compare) {
+				ctx.drawImage(stream.video, 
+					0, 0, stream.video.videoWidth / 2, stream.video.videoHeight,
+					offsetX, offsetY, renderWidth / 2, renderHeight
+				)
+				ctx.filter = 'saturate(0%)'
+				ctx.drawImage(stream.video,
+					stream.video.videoWidth / 2, 0, stream.video.videoWidth , stream.video.videoHeight,
+					offsetX + renderWidth / 2, offsetY, renderWidth, renderHeight
+				)
+				ctx.filter = 'none'
+			} else {
+				ctx.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight)
+			}
 			STATS.renderer.frametime = performance.now() - STATS.renderer.delta
 			stream.video.requestVideoFrameCallback(render)
 		}
@@ -267,6 +273,8 @@
 			stream = {
 				video: document.createElement('video'),
 				onload: () => {
+					document.querySelector('.comparison').style.display = 'none'
+					_compare = 0
 					stream.video.requestVideoFrameCallback(inputprofiler)
 					if(!canvas) { // TODO move to viewbox.init :: dependency for settings.stats toggle
 						canvas = document.querySelector('canvas')
@@ -282,7 +290,7 @@
 					offsetX = (canvas.width - renderWidth) / 2
 					offsetY = (canvas.height - renderHeight) /2
 
-					document.querySelector('.comparison').style.display = 'flex'
+					
 
 					stream.video.requestVideoFrameCallback(render)
 				},

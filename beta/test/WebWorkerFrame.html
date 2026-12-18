@@ -86,7 +86,7 @@
 		let _size
 		let _rendertarget
 		let _rt // temp
-		let _ctx // temp // TODO move to runtime[<target>]
+		let _ctx // TODO move to runtime[<target>]
 		let _source
 		let _viewbox
 		// modules
@@ -112,7 +112,6 @@
 			})()
 			return {webworker}
 		})()
-
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
 			function init(context) {
@@ -193,8 +192,8 @@
 		}
 		// execution control
 		const init = (function() {
-			console.log('viewbox init')
-			_viewbox = document.querySelector('.viewbox') // parentscope?
+			_viewbox = document.querySelector('.viewbox')
+			_rt = document.createElement('canvas')
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
 				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
@@ -211,8 +210,7 @@
 			function loadhandler(context) {
 				// reset comparison
 				document.querySelector('.comparison').style.display = 'none'
-				if(!_rt) {
-					_rt = document.createElement('canvas')
+				if(_viewbox.children[_viewbox.children.length-1] !== _rt) {
 					_viewbox.append(_rt)
 					stats.display()
 					size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
@@ -226,7 +224,6 @@
 			}
 			return loadhandler
 		})()
-
 		return {init, render, runtime, settings, stats}
 	})()
 	const demo = (function() {

@@ -89,92 +89,97 @@
 		let _source
 		let _viewbox
 		// modules
-		const runtime = (async function() {
-			const webgpu = (async function() { // next step: deferre init after viewbox
+		const runtime = (function() {
+			const webgpu = (function() { // next step: deferre init after viewbox
 				// concept : write as one block? to have reference/sample for later modular engine integration?
 				let _adapter
 				let _device
 				let _format
-				let _context
-				// DEVICE // TODO: SETUP DEVICE PREEMPTIVE to avoid profiler overhead in viewbox init
-				_adapter = await navigator.gpu?.requestAdapter()
-				if(!_adapter) return
-				_device = await _adapter.requestDevice()
-				if(!_device) return
-				_format = navigator.gpu.getPreferredCanvasFormat()
-				// CONTEXT
-				_rt = document.createElement('canvas') // workaround for missing runtime init
-				document.querySelector('.viewbox').append(_rt) // workaround for missing runtime init
-				_context = _rt.getContext('webgpu')
-				_context.configure({
-					device: _device,
-					format: _format,
-					alphaMode: 'premultiplied'
-				})
-				_context.canvas.width = 1440 // get from viewbox
-				_context.canvas.height = 1440 * (9/16) // get from viewbox
-				// BUFFER
-				const vertices = new Float32Array([-0.5,-0.5, 0.5,-0.5, 0.5,0.5, -0.5, 0.5])
-				const indices = new Uint16Array([0, 1, 2, 0, 2, 3])
-				const vertexBuffer = _device.createBuffer({
-					size: vertices.byteLength,
-           			usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
-				})
-				_device.queue.writeBuffer(vertexBuffer, 0 , vertices)
-				const indexBuffer = _device.createBuffer({
-					size: indices.byteLength,
-					usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
-				})
-				_device.queue.writeBuffer(indexBuffer, 0, indices)
-				// SHADER
-				const shaderModule = _device.createShaderModule({
-					code: `
-						@vertex
-						fn vs_main(@location(0) pos: vec2f) -> @builtin(position) vec4f {
-							return vec4f(pos, 0.0, 1.0);
-						}
-						@fragment
-						fn fs_main() -> @location(0) vec4f {
-							return vec4f(0.0, 0.0, 0.2, 1.0);
-						}
-						`
-				})
-				// PIPELINE
-				const _pipeline = _device.createRenderPipeline({
-					layout: 'auto',
-					vertex: {
-						module: shaderModule,
-						entryPoint: 'vs_main',
-						buffers: [{
-							arrayStride: 8,
-							attributes: [{shaderLocation: 0, offset: 0, format: 'float32x2'
+				let _context				
+
+				const draw = (function() {
+					// BUFFER
+					const vertices = new Float32Array([-0.5,-0.5, 0.5,-0.5, 0.5,0.5, -0.5, 0.5])
+					const indices = new Uint16Array([0, 1, 2, 0, 2, 3])
+					const vertexBuffer = _device.createBuffer({
+						size: vertices.byteLength,
+						usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+					})
+					_device.queue.writeBuffer(vertexBuffer, 0 , vertices)
+					const indexBuffer = _device.createBuffer({
+						size: indices.byteLength,
+						usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
+					})
+					_device.queue.writeBuffer(indexBuffer, 0, indices)
+					// SHADER
+					const shaderModule = _device.createShaderModule({
+						code: `
+							@vertex
+							fn vs_main(@location(0) pos: vec2f) -> @builtin(position) vec4f {
+								return vec4f(pos, 0.0, 1.0);
+							}
+							@fragment
+							fn fs_main() -> @location(0) vec4f {
+								return vec4f(0.0, 0.0, 0.2, 1.0);
+							}
+							`
+					})
+					// PIPELINE
+					const _pipeline = _device.createRenderPipeline({
+						layout: 'auto',
+						vertex: {
+							module: shaderModule,
+							entryPoint: 'vs_main',
+							buffers: [{
+								arrayStride: 8,
+								attributes: [{shaderLocation: 0, offset: 0, format: 'float32x2'
+								}]
 							}]
+						},
+						fragment: {
+							module: shaderModule,
+							entryPoint: 'fs_main',
+							targets: [{ format: _format}]
+						},
+						primitive: {topology: 'triangle-list'}
+					})
+					_descriptor = {
+						colorAttachments: [{
+							view: _context.getCurrentTexture().createView(),
+							loadOp: 'clear',
+							storeOp: 'store',
+							clearValue: {r: 0, g: 0, b: 0, a: 0},
 						}]
-					},
-					fragment: {
-						module: shaderModule,
-						entryPoint: 'fs_main',
-						targets: [{ format: _format}]
-					},
-					primitive: {topology: 'triangle-list'}
+					}
+					// DRAW
+					const commandEncoder = _device.createCommandEncoder()
+					const passEncoder = commandEncoder.beginRenderPass(_descriptor)
+					passEncoder.setPipeline(_pipeline)
+					passEncoder.setVertexBuffer(0, vertexBuffer)
+					passEncoder.setIndexBuffer(indexBuffer, 'uint16')
+					passEncoder.drawIndexed(6)
+					passEncoder.end()
+					_device.queue.submit([commandEncoder.finish()])
 				})
-				_descriptor = {
-					colorAttachments: [{
-						view: _context.getCurrentTexture().createView(),
-						loadOp: 'clear',
-						storeOp: 'store',
-						clearValue: {r: 0, g: 0, b: 0, a: 0},
-					}]
-				}
-				// DRAW
-				const commandEncoder = _device.createCommandEncoder()
-				const passEncoder = commandEncoder.beginRenderPass(_descriptor)
-				passEncoder.setPipeline(_pipeline)
-				passEncoder.setVertexBuffer(0, vertexBuffer)
-				passEncoder.setIndexBuffer(indexBuffer, 'uint16')
-				passEncoder.drawIndexed(6)
-				passEncoder.end()
-				_device.queue.submit([commandEncoder.finish()])
+				const init = (async function() {
+					// DEVICE // TODO: SETUP DEVICE PREEMPTIVE to avoid profiler overhead in viewbox init
+					_adapter = await navigator.gpu?.requestAdapter()
+					if(!_adapter) return
+					_device = await _adapter.requestDevice()
+					if(!_device) return
+					_format = navigator.gpu.getPreferredCanvasFormat()
+					// CONTEXT
+					document.querySelector('.viewbox').append(_rt) // workaround for missing runtime init // potential bug?
+					_context = _rt.getContext('webgpu')
+					_context.configure({
+						device: _device,
+						format: _format,
+						alphaMode: 'premultiplied'
+					})
+					_context.canvas.width = 1440 // get from viewbox
+					_context.canvas.height = 1440 * (9/16) // get from viewbox
+				})()
+				return {init, draw}
 			})()
 			return {webgpu}
 		})()
@@ -254,12 +259,12 @@
 			// target slider : viewbox slider move
 		}
 		const render = () => {
-			document.querySelector('.comparison').style.display = 'flex'
-			// runtime.webgpu.draw()
+			runtime.webgpu.draw()
 		}
 		// execution control
-		const init = (async(context) => {
+		const init = (function (context){
 			_viewbox = document.querySelector('.viewbox')
+			_rt = document.createElement('canvas')
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
 				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
@@ -277,6 +282,8 @@
 			stats.display()
 			async function loadhandler() {
 				console.log('viewbox loadhandler')
+				document.querySelector('.comparison').style.display = 'none'
+				render()
 			}
 			return loadhandler
 		})()
@@ -298,7 +305,10 @@
 				source.src = url
 			}
 		}
-		const exec = () => {viewbox.render()}
+		const exec = () => {
+			viewbox.render()
+			document.querySelector('.comparison').style.display = 'flex'
+		}
 		return {source, exec}
 	})()
 	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
