@@ -95,53 +95,99 @@
 				let _adapter
 				let _device
 				let _format
-				let _context				
+				let _context
 
 				const draw = (function() {
 					// BUFFER
-					const vertices = new Float32Array([-0.5,-0.5, 0.5,-0.5, 0.5,0.5, -0.5, 0.5])
-					const indices = new Uint16Array([0, 1, 2, 0, 2, 3])
-					const vertexBuffer = _device.createBuffer({
-						size: vertices.byteLength,
-						usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST
+					let _metadata = new Float32Array([
+						_context.canvas.width,
+						_context.canvas.height,
+						_source.naturalWidth,
+						_source.naturalHeight,
+						0.0,
+						0.0,
+						(_context.canvas.width/2),
+						1.0,
+					])
+					let _metadatabuffer = _device.createBuffer({
+							label: 'metadata',
+							size: _metadata.byteLength,
+							usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+							mappedAtCreation: false,
+						})
+					_device.queue.writeBuffer(_metadatabuffer, 0, _metadata)
+					let _texture = _device.createTexture({
+						size: [_source.naturalWidth, _source.naturalHeight],
+						format: 'rgba8unorm',
+						usage: 	GPUTextureUsage.TEXTURE_BINDING |
+								GPUTextureUsage.COPY_DST |
+								GPUTextureUsage.RENDER_ATTACHMENT
 					})
-					_device.queue.writeBuffer(vertexBuffer, 0 , vertices)
-					const indexBuffer = _device.createBuffer({
-						size: indices.byteLength,
-						usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST
-					})
-					_device.queue.writeBuffer(indexBuffer, 0, indices)
+					_device.queue.copyExternalImageToTexture(
+						{ source: _source},
+						{ texture: _texture },
+						[_source.naturalWidth, _source.naturalHeight]
+					)
 					// SHADER
 					const shaderModule = _device.createShaderModule({
 						code: `
+							struct Metadata {
+								canvasSize: vec2<f32>,
+								textureSize: vec2<f32>,
+								movePos: vec2<f32>,
+								splitPos: f32,
+								zoom: f32,
+							};
+							struct VertexOut {
+								@builtin(position) clip_pos: vec4f,
+								@location(0) uv: vec2f,
+							};
+							@group(0) @binding(0) var<uniform> metadata : Metadata;
+							@group(0) @binding(1) var sourceTexture: texture_2d<f32>;
 							@vertex
-							fn vs_main(@location(0) pos: vec2f) -> @builtin(position) vec4f {
-								return vec4f(pos, 0.0, 1.0);
+							fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOut {
+								let corner = vec2f(f32(idx & 1u), f32((idx >> 1u) & 1u));
+								let scale = min(metadata.canvasSize.x / metadata.textureSize.x, metadata.canvasSize.y / metadata.textureSize.y);
+								let ndc_scale = (metadata.textureSize * scale) / metadata.canvasSize;
+								let clip = (corner * 2.0 - 1.0) * ndc_scale;
+								return VertexOut(vec4f(clip, 0.0, 1.0), vec2f(corner.x, 1.0 - corner.y));
 							}
 							@fragment
-							fn fs_main() -> @location(0) vec4f {
-								return vec4f(0.0, 0.0, 0.2, 1.0);
+							fn fs_main(in: VertexOut) -> @location(0) vec4f {
+								let coord = vec2i(clamp(in.uv * metadata.textureSize, vec2f(0.0), metadata.textureSize - 1.0));
+								return textureLoad(sourceTexture, coord, 0);
 							}
 							`
 					})
 					// PIPELINE
-					const _pipeline = _device.createRenderPipeline({
-						layout: 'auto',
+					let _bindGroupLayout = _device.createBindGroupLayout({
+						entries: [
+							{binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX, buffer: { type: 'uniform'}},
+							{binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {sampleType: 'float', viewDimension: '2d'}},
+						]
+					})
+					let _bindGroup = _device.createBindGroup({
+						label: 'sfr',
+						layout: _bindGroupLayout,
+						entries: [
+							{binding: 0, resource: {buffer: _metadatabuffer}},
+							{binding: 1, resource: _texture.createView()},
+						]
+					})
+					let _pipelineLayout = _device.createPipelineLayout({bindGroupLayouts: [_bindGroupLayout]})
+					let _pipeline = _device.createRenderPipeline({
+						layout: _pipelineLayout,
 						vertex: {
 							module: shaderModule,
 							entryPoint: 'vs_main',
-							buffers: [{
-								arrayStride: 8,
-								attributes: [{shaderLocation: 0, offset: 0, format: 'float32x2'
-								}]
-							}]
+							buffers: []
 						},
 						fragment: {
 							module: shaderModule,
 							entryPoint: 'fs_main',
 							targets: [{ format: _format}]
 						},
-						primitive: {topology: 'triangle-list'}
+						primitive: {topology: 'triangle-strip'}
 					})
 					_descriptor = {
 						colorAttachments: [{
@@ -155,9 +201,8 @@
 					const commandEncoder = _device.createCommandEncoder()
 					const passEncoder = commandEncoder.beginRenderPass(_descriptor)
 					passEncoder.setPipeline(_pipeline)
-					passEncoder.setVertexBuffer(0, vertexBuffer)
-					passEncoder.setIndexBuffer(indexBuffer, 'uint16')
-					passEncoder.drawIndexed(6)
+					passEncoder.setBindGroup(0, _bindGroup)
+					passEncoder.draw(4)
 					passEncoder.end()
 					_device.queue.submit([commandEncoder.finish()])
 				})
@@ -262,7 +307,7 @@
 			runtime.webgpu.draw()
 		}
 		// execution control
-		const init = (function (context){
+		const init = (function(){
 			_viewbox = document.querySelector('.viewbox')
 			_rt = document.createElement('canvas')
 			// pointer mapping
@@ -280,8 +325,9 @@
 			})
 			// placeholder for missing runtime init
 			stats.display()
-			async function loadhandler() {
+			async function loadhandler(context) {
 				console.log('viewbox loadhandler')
+				_source = context
 				document.querySelector('.comparison').style.display = 'none'
 				render()
 			}
