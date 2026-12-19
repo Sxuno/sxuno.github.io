@@ -62,7 +62,7 @@
 	<button>reconstruct</button>
 </section>
 <script>
-    // FRAME WEBGPU // NOTE : CONCEPT SCAFFOLDING ONLY NOT FUNCTIONAL
+    // FRAME WEBGPU
 	let sfr
 	if (window.location.protocol === 'file:') {
 		let input = document.querySelector('.configuration input:last-child')
@@ -90,14 +90,12 @@
 		let _viewbox
 		// modules
 		const runtime = (function() {
-			const webgpu = (function() { // next step: deferre init after viewbox
-				// concept : write as one block? to have reference/sample for later modular engine integration?
+			const webgpu = (function() {
 				let _adapter
 				let _device
 				let _format
 				let _context
-
-				const draw = (function() {
+				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
 					// BUFFER
 					let _metadata = new Float32Array([
 						_context.canvas.width,
@@ -159,8 +157,7 @@
 								let gray = vec4f(vec3f(dot(color.rgb, vec3f(0.2126, 0.7152, 0.0722))), color.a);
 								let showGray = (metadata.splitPos >= 0.0) && (in.uv.x >= metadata.splitPos);
 								return select(color, gray, showGray);
-							}
-							`
+							}`
 					})
 					// PIPELINE
 					let _bindGroupLayout = _device.createBindGroupLayout({
@@ -210,14 +207,14 @@
 					_device.queue.submit([commandEncoder.finish()])
 				})
 				const init = (async function() {
-					// DEVICE // TODO: SETUP DEVICE PREEMPTIVE to avoid profiler overhead in viewbox init
+					// DEVICE // TODO: ensure device setup at pagload // defere context setup to loadhandler
 					_adapter = await navigator.gpu?.requestAdapter()
 					if(!_adapter) return
 					_device = await _adapter.requestDevice()
 					if(!_device) return
 					_format = navigator.gpu.getPreferredCanvasFormat()
 					// CONTEXT
-					document.querySelector('.viewbox').append(_rt) // workaround for missing runtime init // potential bug?
+					document.querySelector('.viewbox').append(_rt)
 					_context = _rt.getContext('webgpu')
 					_context.configure({
 						device: _device,
@@ -226,6 +223,8 @@
 					})
 					_context.canvas.width = 1440 // get from viewbox
 					_context.canvas.height = 1440 * (9/16) // get from viewbox
+					async function loadhandler(){console.log('webgpu loadhandler')}
+					return loadhandler
 				})()
 				return {init, draw}
 			})()
@@ -262,7 +261,7 @@
 		const profiler = (function(){ // concept
 			const workerFN = () => {
 				const CMD = {INIT: 0,UPDATE: 1}
-				let isdirty = null // queue gate
+				let isdirty = null
 				let ctx = null
 				let buffer = null // buffer[0] as offset
 				self.onmessage = (msg) => {
@@ -336,7 +335,7 @@
 			}
 			return loadhandler
 		})()
-		return {init, render, runtime, settings, stats}
+		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
 		const source = {

@@ -112,7 +112,7 @@
 		})()	
 		const stats = (function() {
 			let _stats = document.querySelector('.stats')
-			let _settings = document.querySelector('.settings input') // placeholder TODO add class?
+			let _settings = document.querySelector('.settings input')
 			function display() {
 				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
 				else {
@@ -128,7 +128,7 @@
 		const profiler = (function(){ // concept
 			const workerFN = () => {
 				const CMD = {INIT: 0,UPDATE: 1}
-				let isdirty = null // queue gate
+				let isdirty = null
 				let ctx = null
 				let buffer = null // buffer[0] as offset
 				self.onmessage = (msg) => {
@@ -177,9 +177,9 @@
 			_compare = 1
 			// runtime.webworker.draw()
 		}
-		const init = (async (context) => {
+		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
-			// TODO : change to createElement defere append to runtime.draw
+			// TODO : .change to createElement .deferre append to runtime.draw
 			_rt = document.querySelector('.renderer canvas')
 			_rt = _rt.getContext('2d')
 			_rt.canvas.width = 1080
@@ -203,11 +203,12 @@
 			return loadhandler
 		})()
 
-		return {init, render, runtime, settings, stats}
+		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
+		const source = {}
 		const exec = () => {viewbox.render()}
-		return {exec}
+		return {exec, source}
 	})()
 	// ---------
 	//  MediaStreamTrackProcessor Test 
@@ -243,7 +244,7 @@
 			STATS.input.frametime = performance.now() - STATS.input.delta
 			stream.video.requestVideoFrameCallback(inputprofiler)
 		}
-		function render(context) { // note : source window needs additional look into scaling
+		function render(context) { 
 			let now = performance.now()
 			profilerRenderer.textContent = `${(Math.trunc(STATS.renderer.frametime * 100) / 100).toFixed(2)} ms` // lastframe
 			STATS.renderer.framedelta = now - STATS.renderer.delta
@@ -289,8 +290,6 @@
 					renderHeight = stream.video.videoHeight * scale
 					offsetX = (canvas.width - renderWidth) / 2
 					offsetY = (canvas.height - renderHeight) /2
-
-					
 
 					stream.video.requestVideoFrameCallback(render)
 				},

@@ -108,7 +108,13 @@
 					_ctx.filter = 'none'
 					document.querySelector('.comparison').style.display = 'flex'
 				}
-				return {draw}
+				const init = (function() {
+					async function loadhandler() {
+						console.log('webworker loadhandler')
+					}
+					return loadhandler
+				})
+				return {init, draw}
 			})()
 			return {webworker}
 		})()
@@ -224,7 +230,7 @@
 			}
 			return loadhandler
 		})()
-		return {init, render, runtime, settings, stats}
+		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
 		const source = {

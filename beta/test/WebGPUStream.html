@@ -64,5 +64,96 @@
 	<button>reconstruct</button>
 </section>
 <script>
-    // STREAM WEBGUP
+    // STREAM WEBGUP // NOTE : SCAFFOLDING ONLY NON FUNCTIONAL
+	let sfr
+	if (window.location.protocol === 'file:') {
+		let input = document.querySelector('.configuration input:last-child')
+		input.style.display = 'flex'
+		input.onchange = async() => {
+			let buffer = await input.files[0].arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		}
+	} else {
+		(async function() {
+			let response = await fetch('./../../project/spatial-frame-reconstruction/download/sfr-model.onnx')
+			let buffer = await response.arrayBuffer()
+			let bytes = new Uint8Array(buffer)
+			sfr = new ONNXWeightBuffer
+			sfr.src = bytes
+		})()
+	}
+	const viewbox = (function() {
+		let _size
+		let _rendertarget
+		let _source
+		let _viewbox
+		let _metadata
+		const runtime = (function() {
+			const webgpu = (function() {
+				let _adapter
+				let _device
+				let _format
+				let _context
+				
+				
+				const draw = (function() {
+
+				})
+				const init = (function() {
+
+				})
+				return {init, draw}
+			})()
+			return {webgpu}
+		})()
+		const settings = (function() {
+			let _menu
+			function init() {}
+			function display() {}
+			return {display}
+		})()
+		const stats = (function() {
+			let _stats
+			let _settings
+			function display() {}
+			const input = {}
+			const output = {}
+			return {display, input, output}
+		})()
+		const profiler = (function() {
+			const init = (function(){
+				async function loadhandler() {
+					console.log('profiler loadhandler')
+				}
+				return loadhandler
+			})()
+			return {init}
+		})()
+		const zoom = () => {
+			// concept: metadata[i] = x; runtime[<target>]update || mark frame dirty
+		}
+		const move = () => {
+			// concept: metadata[i] = x; runtime[<target>]update || mark frame dirty
+		}
+		const wipe = () => {
+			// concept: metadata[i] = x; runtime[<target>]update || mark frame dirty
+		}
+		const render = () => {}
+		const init = (function() {
+			async function loadhandler() {
+
+			}
+			return loadhandler
+		})
+		return {init, render, runtime, profiler, settings, stats}
+	})
+	const demo = (function() {
+		const source = {}
+		const exec = () => {}
+		return {exec, source}
+	})()
+	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
+	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
