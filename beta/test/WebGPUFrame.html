@@ -104,10 +104,10 @@
 						_context.canvas.height,
 						_source.naturalWidth,
 						_source.naturalHeight,
-						0.0,
-						0.0,
-						(_context.canvas.width/2),
-						1.0,
+						0.0, // center X
+						0.0, // center Y
+						0.5, // splitpos
+						1.0, // scale
 					])
 					let _metadatabuffer = _device.createBuffer({
 							label: 'metadata',
@@ -155,7 +155,10 @@
 							@fragment
 							fn fs_main(in: VertexOut) -> @location(0) vec4f {
 								let coord = vec2i(clamp(in.uv * metadata.textureSize, vec2f(0.0), metadata.textureSize - 1.0));
-								return textureLoad(sourceTexture, coord, 0);
+								let color = textureLoad(sourceTexture, coord, 0);
+								let gray = vec4f(vec3f(dot(color.rgb, vec3f(0.2126, 0.7152, 0.0722))), color.a);
+								let showGray = (metadata.splitPos >= 0.0) && (in.uv.x >= metadata.splitPos);
+								return select(color, gray, showGray);
 							}
 							`
 					})
