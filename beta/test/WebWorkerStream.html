@@ -193,6 +193,16 @@
 			})
 			async function loadhandler(context) {
 				console.log('viewbox loadhandler')
+				_metadata = new Float32Array([
+					_context.canvas.width,
+					_context.canvas.height,
+					_source.naturalWidth,
+					_source.naturalHeight,
+					0.0, // center X
+					0.0, // center Y
+					-1.0, // splitpos
+					1.0, // scale
+				])
 			}
 			return loadhandler
 		})()

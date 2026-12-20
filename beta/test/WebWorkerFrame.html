@@ -93,19 +93,30 @@
 		const runtime = (function() {
 			const webworker = (function() {
 				const draw = () => {
-					if(!_context) {return}
+					viewbox.stats.renderer.delta = performance.now()
+					let scale = Math.min(_context.canvas.width / _source.naturalWidth, _context.canvas.height / _source.naturalHeight)
+					let renderWidth = _source.naturalWidth * scale
+					let renderHeight = _source.naturalHeight * scale
+					let offsetX = (_context.canvas.width - renderWidth) / 2
+					let offsetY = (_context.canvas.height - renderHeight) / 2
+					if(_metadata[6] === -1) {
+						_context.clearRect(0,0, _size, _size*(9/16))
+						_context.drawImage(_source, offsetX, offsetY, renderWidth, renderHeight)
+					} else {
 					_context.clearRect(0,0, _size, _size*(9/16))
 					_context.drawImage(_source,
 						0,0,_source.naturalWidth / 2,_source.naturalHeight,
-						0,0, _size/2,_size*(9/16)
+						offsetX,offsetY, renderWidth/2,renderHeight
 					)
 					_context.filter = 'saturate(0%)'
 					_context.drawImage(_source,
 						_source.naturalWidth/2,0,_source.naturalWidth,_source.naturalHeight, 
-						_size/2,0,_size,_size*(9/16)
+						offsetX+renderWidth/2,offsetY,renderWidth,renderHeight
 					)
 					_context.filter = 'none'
 					document.querySelector('.comparison').style.display = 'flex'
+					}
+					viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
 				}
 				const init = (function() {
 					async function loadhandler() {
@@ -144,7 +155,7 @@
 			const output = {}
 			const renderer = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
-			return {display, input, output}
+			return {display, input, output, renderer}
 		})()
 		const profiler = (function(){ // concept
 			const workerFN = () => {
@@ -194,6 +205,7 @@
 			// target slider : viewbox slider move
 		}
 		const render = () => {
+			_metadata[6] = 0.5
 			runtime.webworker.draw()
 		}
 		// execution control
@@ -220,13 +232,23 @@
 					_viewbox.append(_rendertarget)
 					stats.display()
 					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					console.log(_size)
 					_rendertarget.width = _size
 					_rendertarget.height = _size * (9/16)
 					_context = _rendertarget.getContext('2d')
 				}
 				_source = context // lifetime placeholder
-				_context.clearRect(0,0, _size, _size*(9/16))
-				_context.drawImage(_source, 0, 0, _rendertarget.width, _rendertarget.height)
+				_metadata = new Float32Array([
+					_context.canvas.width,
+					_context.canvas.height,
+					_source.naturalWidth,
+					_source.naturalHeight,
+					0.0, // center X
+					0.0, // center Y
+					-1.0, // splitpos
+					1.0, // scale
+				])
+				runtime.webworker.draw()
 			}
 			return loadhandler
 		})()
@@ -235,6 +257,7 @@
 	const demo = (function() {
 		const source = {
 			init : async (context) => {
+				viewbox.stats.input.delta = performance.now()
 				let bits = await context.files[0].arrayBuffer()
 				let bytes = new Uint8Array(bits)
 				let blob = new Blob([bytes], {type: 'image/png'})
@@ -242,6 +265,7 @@
 				let source
 				source = new Image()
 				source.onload = () => {
+					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
 					URL.revokeObjectURL(source.src)
 					viewbox.init(source) 
 				}

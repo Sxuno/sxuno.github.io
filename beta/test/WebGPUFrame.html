@@ -95,26 +95,15 @@
 				let _adapter
 				let _device
 				let _format
-				
 				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
 					// BUFFER
-					_metadata = new Float32Array([
-						_context.canvas.width,
-						_context.canvas.height,
-						_source.naturalWidth,
-						_source.naturalHeight,
-						0.0, // center X
-						0.0, // center Y
-						0.5, // splitpos
-						1.0, // scale
-					])
-					let _metadatabuffer = _device.createBuffer({
+					let _metabuffer = _device.createBuffer({
 							label: 'metadata',
 							size: _metadata.byteLength,
 							usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
 							mappedAtCreation: false,
 						})
-					_device.queue.writeBuffer(_metadatabuffer, 0, _metadata)
+					_device.queue.writeBuffer(_metabuffer, 0, _metadata)
 					let _texture = _device.createTexture({
 						size: [_source.naturalWidth, _source.naturalHeight],
 						format: 'rgba8unorm',
@@ -171,7 +160,7 @@
 						label: 'sfr',
 						layout: _bindGroupLayout,
 						entries: [
-							{binding: 0, resource: {buffer: _metadatabuffer}},
+							{binding: 0, resource: {buffer: _metabuffer}},
 							{binding: 1, resource: _texture.createView()},
 						]
 					})
@@ -308,6 +297,7 @@
 			// target slider : viewbox slider move
 		}
 		const render = () => {
+			_metadata[6] = 0.5
 			runtime.webgpu.draw()
 		}
 		// execution control
@@ -333,7 +323,17 @@
 				console.log('viewbox loadhandler')
 				_source = context
 				document.querySelector('.comparison').style.display = 'none'
-				render()
+				_metadata = new Float32Array([
+						_context.canvas.width,
+						_context.canvas.height,
+						_source.naturalWidth,
+						_source.naturalHeight,
+						0.0, // center X
+						0.0, // center Y
+						-1.0, // splitpos
+						1.0, // scale
+				])
+				runtime.webgpu.draw()
 			}
 			return loadhandler
 		})()
