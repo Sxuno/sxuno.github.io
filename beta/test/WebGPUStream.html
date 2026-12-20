@@ -1,5 +1,6 @@
 <head>
     <title>SFR WebGPU STREAM</title>
+	<link rel = 'icon' type = 'image/x-icon' href = './../../media/icon/worksample.svg'>
     <script src = './../ONNXProtoBuffer.js'></script>
     <link rel = 'stylesheet' href = './../../beta/style.css'>
     <link rel = 'stylesheet' href = './../../theme/default/media.css'>
@@ -87,6 +88,7 @@
 	const viewbox = (function() {
 		let _size
 		let _rendertarget
+		let _context
 		let _source
 		let _viewbox
 		let _metadata
@@ -95,9 +97,6 @@
 				let _adapter
 				let _device
 				let _format
-				let _context
-				
-				
 				const draw = (function() {
 
 				})
@@ -120,6 +119,7 @@
 			function display() {}
 			const input = {}
 			const output = {}
+			const renderer = {}
 			return {display, input, output}
 		})()
 		const profiler = (function() {
@@ -148,7 +148,7 @@
 			return loadhandler
 		})
 		return {init, render, runtime, profiler, settings, stats}
-	})
+	})()
 	const demo = (function() {
 		const source = {}
 		const exec = () => {}

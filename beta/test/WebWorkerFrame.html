@@ -85,27 +85,26 @@
 	const viewbox = (function() {
 		let _size
 		let _rendertarget
-		let _rt // temp
-		let _ctx // TODO move to runtime[<target>]
+		let _context
 		let _source
 		let _viewbox
+		let _metadata
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {
-				let _context
 				const draw = () => {
-					if(!_ctx) {return}
-					_ctx.clearRect(0,0, size, size*(9/16))
-					_ctx.drawImage(_source,
+					if(!_context) {return}
+					_context.clearRect(0,0, _size, _size*(9/16))
+					_context.drawImage(_source,
 						0,0,_source.naturalWidth / 2,_source.naturalHeight,
-						0,0, size/2,size*(9/16)
+						0,0, _size/2,_size*(9/16)
 					)
-					_ctx.filter = 'saturate(0%)'
-					_ctx.drawImage(_source,
+					_context.filter = 'saturate(0%)'
+					_context.drawImage(_source,
 						_source.naturalWidth/2,0,_source.naturalWidth,_source.naturalHeight, 
-						size/2,0,size,size*(9/16)
+						_size/2,0,_size,_size*(9/16)
 					)
-					_ctx.filter = 'none'
+					_context.filter = 'none'
 					document.querySelector('.comparison').style.display = 'flex'
 				}
 				const init = (function() {
@@ -143,6 +142,7 @@
 			}
 			const input = {}
 			const output = {}
+			const renderer = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
 			return {display, input, output}
 		})()
@@ -199,16 +199,16 @@
 		// execution control
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
-			_rt = document.createElement('canvas')
+			_rendertarget = document.createElement('canvas')
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
-				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'move'}			
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
-				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'default'}	
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
 			})
 			_viewbox.addEventListener('wheel', (event) => {
-				if(event.target === _rt) {
+				if(event.target === _rendertarget) {
 					event.preventDefault()
 					console.log('pointer zoom => callback(canvas update) pointer default')
 				}
@@ -216,17 +216,17 @@
 			function loadhandler(context) {
 				// reset comparison
 				document.querySelector('.comparison').style.display = 'none'
-				if(_viewbox.children[_viewbox.children.length-1] !== _rt) {
-					_viewbox.append(_rt)
+				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
+					_viewbox.append(_rendertarget)
 					stats.display()
-					size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
-					_rt.width = size
-					_rt.height = size * (9/16)
-					_ctx = _rt.getContext('2d')
+					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					_rendertarget.width = _size
+					_rendertarget.height = _size * (9/16)
+					_context = _rendertarget.getContext('2d')
 				}
 				_source = context // lifetime placeholder
-				_ctx.clearRect(0,0, size,size*(9/16))
-				_ctx.drawImage(_source, 0, 0, _rt.width, _rt.height)
+				_context.clearRect(0,0, _size, _size*(9/16))
+				_context.drawImage(_source, 0, 0, _rendertarget.width, _rendertarget.height)
 			}
 			return loadhandler
 		})()

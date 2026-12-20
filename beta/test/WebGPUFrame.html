@@ -85,19 +85,20 @@
 	const viewbox = (function() {
 		let _size
 		let _rendertarget
-		let _rt // temp
+		let _context
 		let _source
 		let _viewbox
+		let _metadata
 		// modules
 		const runtime = (function() {
 			const webgpu = (function() {
 				let _adapter
 				let _device
 				let _format
-				let _context
+				
 				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
 					// BUFFER
-					let _metadata = new Float32Array([
+					_metadata = new Float32Array([
 						_context.canvas.width,
 						_context.canvas.height,
 						_source.naturalWidth,
@@ -214,8 +215,8 @@
 					if(!_device) return
 					_format = navigator.gpu.getPreferredCanvasFormat()
 					// CONTEXT
-					document.querySelector('.viewbox').append(_rt)
-					_context = _rt.getContext('webgpu')
+					document.querySelector('.viewbox').append(_rendertarget)
+					_context = _rendertarget.getContext('webgpu')
 					_context.configure({
 						device: _device,
 						format: _format,
@@ -255,6 +256,7 @@
 			}
 			const input = {}
 			const output = {}
+			const renderer = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
 			return {display, input, output}
 		})()
@@ -311,16 +313,16 @@
 		// execution control
 		const init = (function(){
 			_viewbox = document.querySelector('.viewbox')
-			_rt = document.createElement('canvas')
+			_rendertarget = document.createElement('canvas')
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
-				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'move'}			
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'move'}			
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
-				if(event.button == 0 && event.target === _rt) {event.target.style.cursor = 'default'}	
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
 			})
 			_viewbox.addEventListener('wheel', (event) => {
-				if(event.target === _rt) {
+				if(event.target === _rendertarget) {
 					event.preventDefault()
 					console.log('pointer zoom => callback(canvas update) pointer default')
 				}

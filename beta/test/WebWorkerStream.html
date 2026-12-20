@@ -56,9 +56,6 @@
 		<div class = 'input' ></div>
 		<div class = 'renderer'></div>
 		<button>[x]</button>
-	</div>
-	<div class = 'renderer'>
-		<canvas></canvas>
 	</div>	
 </section>
 <section class = 'exec'>
@@ -85,13 +82,13 @@
 			sfr.src = bytes
 		})()
 	}
-
 	const viewbox = (function() {
 		let _size
 		let _rendertarget
-		let _rt // temp
+		let _context
 		let _source
 		let _viewbox
+		let _metadata
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {})
@@ -122,8 +119,9 @@
 			}
 			const input = {}
 			const output = {}
+			const renderer = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
-			return {display, input, output}
+			return {display, input, output, renderer}
 		})()
 		const profiler = (function(){ // concept
 			const workerFN = () => {
@@ -179,20 +177,16 @@
 		}
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
-			// TODO : .change to createElement .deferre append to runtime.draw
-			_rt = document.querySelector('.renderer canvas')
-			_rt = _rt.getContext('2d')
-			_rt.canvas.width = 1080
-			_rt.canvas.height = _rt.canvas.width * 0.5625 
+			_rendertarget = document.createElement('canvas')
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
-				if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'move'}
+				if(event.button == 0 && event.target === _rendertarget.canvas) {event.target.style.cursor = 'move'}
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
-				if(event.button == 0 && event.target === _rt.canvas) {event.target.style.cursor = 'default'}
+				if(event.button == 0 && event.target === _rendertarget.canvas) {event.target.style.cursor = 'default'}
 			})
 			_viewbox.addEventListener('wheel', (event) => {
-				if(event.target === _rt.canvas) {
+				if(event.target === _rendertarget.canvas) {
 					event.preventDefault()
 					console.log('pointer zoom => callback(canvas update) pointer default')
 				}
@@ -210,6 +204,11 @@
 		const exec = () => {viewbox.render()}
 		return {exec, source}
 	})()
+	// scopehacks
+	let _compare
+	let _viewbox = document.querySelector('.viewbox') // Scope hack
+	let _rendertarget = document.createElement('canvas')
+	let _context
 	// ---------
 	//  MediaStreamTrackProcessor Test 
 	// ---------
@@ -218,55 +217,47 @@
 	// ---------
 	// rVFC TEST
 	// ---------
-	let _compare
 	if(true){
-		let canvas 
-		let ctx
 		let scale
 		let renderWidth
 		let renderHeight
 		let offsetX
 		let offsetY	
-		let STATS = new Object()
-		STATS.input = new Object()
-		STATS.renderer = new Object()
-		STATS.input.delta = null
-		STATS.renderer.delta = null
 		// framebudgetpercentage = ( renderer.frametime / input.framedelta ) * 100
 		let profilerInput = document.querySelector('.stats .input')
 		let profilerRenderer = document.querySelector('.stats .renderer')
 		function inputprofiler() {
 			let now = performance.now()
-			STATS.input.framedelta = now - STATS.input.delta
-			STATS.input.delta = now
-			STATS.input.fps = 1 / ( STATS.input.framedelta / 1000)
-			profilerInput.textContent = Math.trunc(STATS.input.fps)
-			STATS.input.frametime = performance.now() - STATS.input.delta
+			viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
+			viewbox.stats.input.delta = now
+			viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
+			profilerInput.textContent = Math.trunc(viewbox.stats.input.fps)
+			viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
 			stream.video.requestVideoFrameCallback(inputprofiler)
 		}
 		function render(context) { 
 			let now = performance.now()
-			profilerRenderer.textContent = `${(Math.trunc(STATS.renderer.frametime * 100) / 100).toFixed(2)} ms` // lastframe
-			STATS.renderer.framedelta = now - STATS.renderer.delta
-			STATS.renderer.delta = now
-			STATS.renderer.fps = 1 / ( STATS.renderer.framedelta / 1000)
+			profilerRenderer.textContent = `${(Math.trunc(viewbox.stats.renderer.frametime * 100) / 100).toFixed(2)} ms` // lastframe
+			viewbox.stats.renderer.framedelta = now - viewbox.stats.renderer.delta
+			viewbox.stats.renderer.delta = now
+			viewbox.stats.renderer.fps = 1 / ( viewbox.stats.renderer.framedelta / 1000)
 
-			ctx.clearRect(0,0,canvas.width,canvas.height)
+			_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
 			if(_compare) {
-				ctx.drawImage(stream.video, 
+				_context.drawImage(stream.video, 
 					0, 0, stream.video.videoWidth / 2, stream.video.videoHeight,
 					offsetX, offsetY, renderWidth / 2, renderHeight
 				)
-				ctx.filter = 'saturate(0%)'
-				ctx.drawImage(stream.video,
+				_context.filter = 'saturate(0%)'
+				_context.drawImage(stream.video,
 					stream.video.videoWidth / 2, 0, stream.video.videoWidth , stream.video.videoHeight,
 					offsetX + renderWidth / 2, offsetY, renderWidth, renderHeight
 				)
-				ctx.filter = 'none'
+				_context.filter = 'none'
 			} else {
-				ctx.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight)
+				_context.drawImage(stream.video, offsetX, offsetY, renderWidth, renderHeight)
 			}
-			STATS.renderer.frametime = performance.now() - STATS.renderer.delta
+			viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
 			stream.video.requestVideoFrameCallback(render)
 		}
 		let stream
@@ -277,19 +268,21 @@
 					document.querySelector('.comparison').style.display = 'none'
 					_compare = 0
 					stream.video.requestVideoFrameCallback(inputprofiler)
-					if(!canvas) { // TODO move to viewbox.init :: dependency for settings.stats toggle
-						canvas = document.querySelector('canvas')
-						canvas.width = 1080
-						canvas.height = canvas.width * (9/16)
-						ctx = canvas.getContext('2d')
+					
+					if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
+						_viewbox.append(_rendertarget)
+						_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+						_context = _rendertarget.getContext('2d')
+						_context.canvas.width = 1080
+						_context.canvas.height = _context.canvas.width * 0.5625 
 						viewbox.stats.display()
 					}				
 					// canvas resolution matching
-					scale = Math.min(canvas.width / stream.video.videoWidth, canvas.height / stream.video.videoHeight)
+					scale = Math.min(_context.canvas.width / stream.video.videoWidth, _context.canvas.height / stream.video.videoHeight)
 					renderWidth = stream.video.videoWidth * scale
 					renderHeight = stream.video.videoHeight * scale
-					offsetX = (canvas.width - renderWidth) / 2
-					offsetY = (canvas.height - renderHeight) /2
+					offsetX = (_context.canvas.width - renderWidth) / 2
+					offsetY = (_context.canvas.height - renderHeight) /2
 
 					stream.video.requestVideoFrameCallback(render)
 				},
