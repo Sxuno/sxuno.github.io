@@ -24,17 +24,12 @@ Development note:
 
 		<!--- PAGE SPECIFIC -->
 		<style>
-			.controller {display: none;}
 			.decoder {display: none;}
-
 			.renderer {width: 100%; height: 100%; position: relative;}
 			.renderer canvas {width: 100%; height: 100%; position: absolute;}
-
 			.configuration section > div {margin-top: 5px}
 			.configuration > h3 {margin-bottom: 5px;}
-
 			.model div {display: flex;}
-
 			.resolutionscale div {position: relative;}
 			.resolutionscale input {text-align: right; padding-right: 34px;}
 			.resolutionscale label {pointer-events: none; font-size: small; position: absolute; right: 22px; top: 50%; transform: translateY(-50%);}
@@ -45,27 +40,29 @@ Development note:
 			.resolutionscale:has(input:disabled) button.increment {background-image: url('./../../media/icon/arrow-inactive.svg')}
 			.resolutionscale button.decrement {top: 11px; background-image: url('./../../media/icon/arrow.svg'); transform: rotate(180deg)}
 			.resolutionscale:has(input:disabled) button.decrement {background-image: url('./../../media/icon/arrow-inactive.svg')}
-
 			.type {display: flex;}
-
 			.source {display: flex; flex-direction: column;}
 			.source div {display: flex; flex-direction: row;}
 			.source div div:last-child {flex-direction: row-reverse;}
 			.source button {border-radius: 5px; padding: 0px 10px;background-color: var(--bg-color-backdrop);}
 			.source button:hover {background-color: var(--bg-color-hover);}
 			.source div div label {flex-grow: 1}
-
 			.source .device {display: none;}
 			.source .engine {display: none;}
-
 			.synthesize > div {display: flex;}
-
 			.exec { text-align: center;margin: 20px 0px; display: flex; flex-direction: column;}
 			.exec > button {width: 25%; margin: 0px auto; padding: 10px 0px; border: 1px solid var(--color-default);border-radius: 5px;font-size: medium;}
-
 			.notification {display: none;}
+			/* new */
+			.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5);display: none;flex-direction: column;}
+			.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
+			.settings {position: absolute; bottom: 5px; right: 5px;}
+			.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 100%; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5)}
+			.settings > button:hover {border: unset;background-color: var(--bg-color-hover);}
+			.settings menu {z-index: 1; position: absolute; bottom: 0px; right: 0px; flex-direction: column; padding: 0px 0px 22px 0px; margin: 0px;}
+			.settings menu li {display: flex; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5)}
+			.settings menu button {border: unset; width: 16px; height: 16px; margin: 5px 0px auto 5px; padding: unset;}
 		</style>
-
 		<script src = './../../system/framework.js'></script>
 		<script src = './../../beta/engine/core.js'></script>
 		<!-- engine setup -->
@@ -134,15 +131,27 @@ Development note:
 			<section id = 'demo'>
 				<section id = 'inference'>
 					<section class = 'viewbox'>
-						<div class = 'controller'>
-							<div class = 'comparison'>
-								<div class = 'slider'></div>
-								<div class = 'handler'><b>&lt;&nbsp;&gt;</b></div>
-							</div>
-							<div class = 'viewport'>
-								<menu></menu>
-								<button class = 'func'></button>
-							</div>
+						<div class = 'settings'>
+							<menu>
+								<li>
+									maximize
+									<button>
+										<svg width = '12px' viewBox = '0 0 24 24' xmlns = 'http://www.w3.org/2000/svg'>
+											<path fill = 'none' stroke = 'currentColor' stroke-width = '2.2' stroke-linecap = 'round' stroke-linejoin = 'round' d = 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'></path>
+										</svg>
+									</button>
+								</li>
+								<li>
+									stats
+									<input type = 'checkbox' checked />
+								</li>
+							</menu>
+							<button></button>
+						</div>
+						<div class = 'stats'>
+							<div class = 'input' ></div>
+							<div class = 'renderer'></div>
+							<button>[x]</button>
 						</div>
 						<div class = 'renderer'>
 							<canvas class = 'original'></canvas>
@@ -290,44 +299,18 @@ Development note:
 					return {controller}
 				})()
 				const inference = (function() {
-					let _viewbox // canvas context?
 					let _model
 					// modules
 					const viewbox = (function() {
 						let _layout
 						let _descriptor
-						let _context
-						// viewbox signals
 						let _eventdispatcher
+						// new
+						let _size
+						let _rendertarget
+						let _viewbox
+						let _metadata
 						// modules
-						const controller = (function() {
-							// modules
-							const comparison = {}
-							const viewport = (function() {
-								let _layout // placeholder
-								// methods
-								const scale = () => {/* event onhover & mouse wheel : viewbox => canvas context resize */}
-								const move = () => {/* event onhover & mouse down : viewbox => canvas context move */}
-								const fullscreen = () => {/* event target menu item */}
-								const input = () => {
-									// if context == scene :: event onhover & double click : viewbox => enable engine.input.controller
-									// if engine.input.controller enabled :: key down (esc) => disable engine.input.controller # engine override?
-								}
-								// execution control method
-								const init = (function() { /* use viewbox type || tpye arg */})		
-								// EXPORTS
-								return {init}
-							})()
-							// execution control module
-							const init = (function() {
-								console.log('init viewbox controller')
-								async function loadhandler(context) {
-									console.log('loadhandler viewbox controller', context)
-								}
-								return loadhandler
-							})()
-							return {init}
-						})()
 						const renderer = (function() {
 							// interface
 							const decode = (function() {
@@ -413,8 +396,87 @@ Development note:
 							})()
 							return {init, draw}
 						})()
+						// new
+						const settings = (function() {
+							let _menu = document.querySelector('.settings menu')
+							function init(context) {
+								// context based entries :: stream = weights switch static / dynamic || as model configuration
+							}
+							function display() {
+								if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex' }
+								else {_menu.style.display = 'none'}
+							}
+							_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
+							document.querySelector('.settings > button').onclick = (event) => display()
+							return {display}
+						})()
+						const stats = (function() {
+							let _stats = document.querySelector('.stats')
+							let _settings = document.querySelector('.settings input')
+							function display() {
+								if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
+								else {
+									_stats.style.display = 'none'
+									_settings.checked = false
+								}
+							}
+							const input = {}
+							const output = {}
+							document.querySelector('.stats button').onclick = (event) => display() 
+							return {display, input, output}
+						})()
+						const profiler = (function(){ // concept
+							const workerFN = () => {
+								const CMD = {INIT: 0,UPDATE: 1}
+								let isdirty = null // queue gate
+								let ctx = null
+								let buffer = null // buffer[0] as offset
+								self.onmessage = (msg) => {
+									switch(msg.data.type){
+										case CMD.UPDATE:
+											ctx.beginPath()
+											ctx.moveTo(0, buffer[buffer[0]])
+											let offset = buffer[0] 
+											let length = buffer.length+offset
+											let cursor
+											for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
+												cursor = (i < buffer.length) ? i : i - buffer.length-1
+												ctx.lineTo(cursor, buffer[cursor])
+											}
+											ctx.stroke()
+											break
+										case CMD.INIT:
+											ctx = msg.data.canvas.getContext('2d')
+											buffer = msg.data.buffer
+											break
+									}
+								}
+							}
+							const code = `(${workerFN.toString()})()`
+							const blob = new Blob([code], {type: 'application/javascript'})
+							// init
+							const init = function(rendertarget) { // Not working yet should throw error buffer[0] is undefined
+								let worker = new Worker(URL.createObjectURL(blob))
+								let offscreen = rendertarget.transferControlToOffscreen()
+								worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
+							}
+							return {init} 
+						})()	
 						// methods
 						const rescale = () => {_layout.height = `${(window.layout.width() > 720) ? 900 * (9/16) : window.layout.width() * (9/16)}px`}
+						// new
+						const zoom = () => { 
+							// max zoom 3x3 x2 to inspect kpn result?
+						}
+						const move = () => {
+							// target viewbox : move image position
+						}
+						const wipe = () => {
+							// target slider : viewbox slider move
+						}
+						const render = () => {
+							runtime.webworker.draw()
+						}
 						// execution control module
 						const init = (function (context) {
 							if (!_layout) {
@@ -438,7 +500,7 @@ Development note:
 							return loadhandler
 						})()
 						// EXPORT
-						return {init, rescale}
+						return {init, render, profiler, settings, stats, rescale}
 					})()
 					const model = (function() {
 						let _version
