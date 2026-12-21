@@ -11,3 +11,10 @@ Firefox Nightly 163.0a1		> past frame twitching not at screen source
 Firefox 161.0.1				> no past frame twitching so far
 ```
 still frame drops but now draw scheduling looks visual aceptable. may look deeper into it at a later point.
+
+important performance steps
+allocate new videoframe
+close frame
+
+## MSTP
+no option!
