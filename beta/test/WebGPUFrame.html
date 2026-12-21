@@ -89,12 +89,15 @@
 		let _source // current : image object
 		let _viewbox // current : viewbox element ... keep it?
 		let _metadata // current : shader && render conditions
+		// TEMP FIX MEMORY LEAK
+		let _texture
 		// modules
 		const runtime = (function() {
 			const webgpu = (function() {
 				let _adapter
 				let _device
 				let _format
+				
 				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
 					viewbox.stats.renderer.delta = performance.now()
 					// BUFFER
@@ -105,18 +108,20 @@
 							mappedAtCreation: false,
 						})
 					_device.queue.writeBuffer(_metabuffer, 0, _metadata)
-					let	_texture = _device.createTexture({
-						size: [_source.naturalWidth, _source.naturalHeight],
-						format: 'rgba8unorm',
-						usage: 	GPUTextureUsage.TEXTURE_BINDING |
-								GPUTextureUsage.COPY_DST |
-								GPUTextureUsage.RENDER_ATTACHMENT
-					})
-					_device.queue.copyExternalImageToTexture(
-						{ source: _source},
-						{ texture: _texture },
-						[_source.naturalWidth, _source.naturalHeight]
-					)
+					if(!_texture) { // TEMP FIX MEMORY LEAK CONDITON
+						_texture = _device.createTexture({
+							size: [_source.naturalWidth, _source.naturalHeight],
+							format: 'rgba8unorm',
+							usage: 	GPUTextureUsage.TEXTURE_BINDING |
+									GPUTextureUsage.COPY_DST |
+									GPUTextureUsage.RENDER_ATTACHMENT
+						})
+						_device.queue.copyExternalImageToTexture(
+							{ source: _source},
+							{ texture: _texture },
+							[_source.naturalWidth, _source.naturalHeight]
+						)
+					}
 					// SHADER	
 					let	_shader = _device.createShaderModule({
 						code: `
@@ -336,6 +341,7 @@
 			})
 			async function loadhandler(context) {
 				console.info('viewbox loadhandler')
+				_texture = null // TEMP FIX MEMORY LEAK open gate
 				_source = context
 				_viewbox.querySelector('.comparison').style.display = 'none'
 				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
