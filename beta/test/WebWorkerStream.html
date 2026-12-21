@@ -82,16 +82,18 @@
 			sfr.src = bytes
 		})()
 	}
-	const viewbox = (function() {
-		let _size
-		let _rendertarget
-		let _context
-		let _source
-		let _viewbox
-		let _metadata
+	const viewbox = (function() { // TODO: rethink allocations
+		let _size // current : viewbox.clientWidth
+		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
+		let _context // curent : canvas context
+		let _source // current : image object
+		let _viewbox // current : viewbox element ... keep it?
+		let _metadata // current : shader && render conditions
 		// modules
 		const runtime = (function() {
-			const webworker = (function() {})
+			const webworker = (function() {
+
+			})
 			return {webworker}
 		})()
 		const settings = (function() {
@@ -161,16 +163,10 @@
 			return {init} 
 		})()		
 		// methods
-		const zoom = () => { 
-			// max zoom 3x3 x2 to inspect kpn result?
-		}
-		const move = () => {
-			// target viewbox : move image position
-		}
-		const wipe = () => {
-			// target slider : viewbox slider move
-		}
-		const render = () => {
+		const zoom = () => {}
+		const move = () => {} // consider namespace pan (once more)
+		const wipe = () => {}
+		const render = () => { // consider namespace reconstruct
 			document.querySelector('.comparison').style.display = 'flex'
 			_compare = 1
 			// runtime.webworker.draw()

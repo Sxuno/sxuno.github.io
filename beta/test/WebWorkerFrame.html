@@ -82,13 +82,13 @@
 			sfr.src = bytes
 		})()
 	}
-	const viewbox = (function() {
-		let _size
-		let _rendertarget
-		let _context
-		let _source
-		let _viewbox
-		let _metadata
+	const viewbox = (function() { // TODO: rethink allocations
+		let _size // current : viewbox.clientWidth
+		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
+		let _context // curent : canvas context
+		let _source // current : image object
+		let _viewbox // current : viewbox element ... keep it?
+		let _metadata // current : shader && render conditions
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {
@@ -204,7 +204,7 @@
 		const move = () => {
 			// target viewbox : move image position
 		}
-		const wipe = () => {
+		const wipe = (event) => {
 			// concept
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.naturalWidth, rect.height / _source.naturalHeight)
@@ -229,25 +229,17 @@
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
 			// pointer mapping
-			let moveSlider
 			_viewbox.addEventListener('mousedown', (event) => {
 				if (event.button === 0) {
 					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
 					if(event.target.closest('.slider, .comparison, .handler')) {
-						moveSlider = (eventmove) => {
-							console.log(eventmove)
-							wipe(eventmove)
-						}
-						_viewbox.addEventListener('mousemove', moveSlider)
+						_viewbox.addEventListener('mousemove', wipe)
 					}
 				}
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
-				if(moveSlider) {
-					_viewbox.removeEventListener('mousemove', moveSlider)
-					moveSlider = null
-				}
-				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
+				_viewbox.removeEventListener('mousemove', wipe)
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}
 			})
 			_viewbox.addEventListener('wheel', (event) => {
 				if(event.target === _rendertarget) {

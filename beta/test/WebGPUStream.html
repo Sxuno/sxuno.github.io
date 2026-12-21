@@ -85,13 +85,13 @@
 			sfr.src = bytes
 		})()
 	}
-	const viewbox = (function() {
-		let _size
-		let _rendertarget
-		let _context
-		let _source
-		let _viewbox
-		let _metadata
+	const viewbox = (function() { // TODO: rethink allocations
+		let _size // current : viewbox.clientWidth
+		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
+		let _context // curent : canvas context
+		let _source // current : image object
+		let _viewbox // current : viewbox element ... keep it?
+		let _metadata // current : shader && render conditions
 		const runtime = (function() {
 			const webgpu = (function() {
 				let _adapter
@@ -131,15 +131,9 @@
 			})()
 			return {init}
 		})()
-		const zoom = () => {
-			// concept: metadata[i] = x; runtime[<target>]update || mark frame dirty
-		}
-		const move = () => {
-			// concept: metadata[i] = x; runtime[<target>]update || mark frame dirty
-		}
-		const wipe = () => {
-			// concept: metadata[i] = x; runtime[<target>]update || mark frame dirty
-		}
+		const zoom = () => {}
+		const move = () => {}
+		const wipe = () => {}
 		const render = () => {}
 		// execution control
 		const init = (function() {
