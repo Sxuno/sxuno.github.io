@@ -292,7 +292,7 @@
 		const zoom = () => { 
 			// max zoom 3x3 x2 to inspect kpn result?
 		}
-		const move = () => {
+		const move = () => { // consider namespace pan (once more)
 			// target viewbox : move image position
 		}
 		const wipe = (event) => {
@@ -305,9 +305,8 @@
 			_metadata[6] = uvx
 			runtime.webgpu.draw()
 			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
-
 		}
-		const render = () => {
+		const render = () => { // consider namespace reconstruct
 			if(_metadata) {
 				if(_metadata[6] === -1) {
 					_metadata[6] = 0.5
@@ -320,7 +319,7 @@
 		const init = (function(){
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
-			stats.display()// still placeholder
+			stats.display()// still placeholder? needs condition once at source init
 			// pointer mapping
 			let moveSlider
 			_viewbox.addEventListener('mousedown', (event) => {
@@ -350,7 +349,8 @@
 			async function loadhandler(context) {
 				console.info('viewbox loadhandler')
 				_source = context
-				document.querySelector('.comparison').style.display = 'none'
+				_viewbox.querySelector('.comparison').style.display = 'none'
+				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
 				_metadata = new Float32Array([
 						_context.canvas.width,
 						_context.canvas.height,

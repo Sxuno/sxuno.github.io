@@ -103,15 +103,18 @@
 						_context.clearRect(0,0, _size, _size*(9/16))
 						_context.drawImage(_source, offsetX, offsetY, renderWidth, renderHeight)
 					} else {
+					let uvx = _metadata[6]
+					let srcSplit = _source.naturalWidth * uvx
+					let dstSplit = renderWidth * uvx
 					_context.clearRect(0,0, _size, _size*(9/16))
 					_context.drawImage(_source,
-						0,0,_source.naturalWidth / 2,_source.naturalHeight,
-						offsetX,offsetY, renderWidth/2,renderHeight
+						0, 0, srcSplit, _source.naturalHeight,
+						offsetX, offsetY, dstSplit,renderHeight
 					)
 					_context.filter = 'saturate(0%)'
 					_context.drawImage(_source,
-						_source.naturalWidth/2,0,_source.naturalWidth,_source.naturalHeight, 
-						offsetX+renderWidth/2,offsetY,renderWidth,renderHeight
+						srcSplit ,0 ,_source.naturalWidth - srcSplit, _source.naturalHeight, 
+						offsetX + dstSplit, offsetY, renderWidth - dstSplit, renderHeight
 					)
 					_context.filter = 'none'
 					document.querySelector('.comparison').style.display = 'flex'
@@ -202,21 +205,48 @@
 			// target viewbox : move image position
 		}
 		const wipe = () => {
-			// target slider : viewbox slider move
+			// concept
+			let rect = _viewbox.getBoundingClientRect()
+			let scale = Math.min(rect.width / _source.naturalWidth, rect.height / _source.naturalHeight)
+			let renderWidth = _source.naturalWidth * scale
+			let offsetX = (rect.width - renderWidth) / 2
+			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
+			_metadata[6] = uvx
+			runtime.webworker.draw()
+			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
 		}
 		const render = () => {
-			_metadata[6] = 0.5
-			runtime.webworker.draw()
+			if(_metadata) {
+				if(_metadata[6] === -1) {
+					_metadata[6] = 0.5
+					document.querySelector('.comparison').style.display = 'flex'
+				}
+				runtime.webworker.draw() // consider pipeline[_runtime].draw
+			}
 		}
 		// execution control
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
 			// pointer mapping
+			let moveSlider
 			_viewbox.addEventListener('mousedown', (event) => {
-				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'move'}			
+				if (event.button === 0) {
+					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
+					if(event.target.closest('.slider, .comparison, .handler')) {
+						moveSlider = (eventmove) => {
+							console.log(eventmove)
+							wipe(eventmove)
+						}
+						_viewbox.addEventListener('mousemove', moveSlider)
+					}
+				}
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
+				if(moveSlider) {
+					_viewbox.removeEventListener('mousemove', moveSlider)
+					moveSlider = null
+				}
 				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
 			})
 			_viewbox.addEventListener('wheel', (event) => {
@@ -227,12 +257,12 @@
 			})
 			function loadhandler(context) {
 				// reset comparison
-				document.querySelector('.comparison').style.display = 'none'
+				_viewbox.querySelector('.comparison').style.display = 'none'
+				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
 				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
 					_viewbox.append(_rendertarget)
 					stats.display()
 					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
-					console.log(_size)
 					_rendertarget.width = _size
 					_rendertarget.height = _size * (9/16)
 					_context = _rendertarget.getContext('2d')
