@@ -96,6 +96,7 @@
 				let _device
 				let _format
 				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
+					viewbox.stats.renderer.delta = performance.now()
 					// BUFFER
 					let _metabuffer = _device.createBuffer({
 							label: 'metadata',
@@ -104,7 +105,7 @@
 							mappedAtCreation: false,
 						})
 					_device.queue.writeBuffer(_metabuffer, 0, _metadata)
-					let _texture = _device.createTexture({
+					let	_texture = _device.createTexture({
 						size: [_source.naturalWidth, _source.naturalHeight],
 						format: 'rgba8unorm',
 						usage: 	GPUTextureUsage.TEXTURE_BINDING |
@@ -116,8 +117,8 @@
 						{ texture: _texture },
 						[_source.naturalWidth, _source.naturalHeight]
 					)
-					// SHADER
-					const shaderModule = _device.createShaderModule({
+					// SHADER	
+					let	_shader = _device.createShaderModule({
 						code: `
 							struct Metadata {
 								canvasSize: vec2<f32>,
@@ -168,18 +169,18 @@
 					let _pipeline = _device.createRenderPipeline({
 						layout: _pipelineLayout,
 						vertex: {
-							module: shaderModule,
+							module: _shader,
 							entryPoint: 'vs_main',
 							buffers: []
 						},
 						fragment: {
-							module: shaderModule,
+							module: _shader,
 							entryPoint: 'fs_main',
 							targets: [{ format: _format}]
 						},
 						primitive: {topology: 'triangle-strip'}
 					})
-					_descriptor = {
+					let _descriptor = {
 						colorAttachments: [{
 							view: _context.getCurrentTexture().createView(),
 							loadOp: 'clear',
@@ -195,6 +196,7 @@
 					passEncoder.draw(4)
 					passEncoder.end()
 					_device.queue.submit([commandEncoder.finish()])
+					viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
 				})
 				const init = (async function() {
 					// DEVICE // TODO: ensure device setup at pagload // defere context setup to loadhandler
@@ -247,7 +249,7 @@
 			const output = {}
 			const renderer = {}
 			document.querySelector('.stats button').onclick = (event) => display() 
-			return {display, input, output}
+			return {display, input, output, renderer}
 		})()
 		const profiler = (function(){ // concept
 			const workerFN = () => {
@@ -293,22 +295,50 @@
 		const move = () => {
 			// target viewbox : move image position
 		}
-		const wipe = () => {
-			// target slider : viewbox slider move
+		const wipe = (event) => {
+			// concept
+			let rect = _viewbox.getBoundingClientRect()
+			let scale = Math.min(rect.width / _source.naturalWidth, rect.height / _source.naturalHeight)
+			let renderWidth = _source.naturalWidth * scale
+			let offsetX = (rect.width - renderWidth) / 2
+			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
+			_metadata[6] = uvx
+			runtime.webgpu.draw()
+			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
+
 		}
 		const render = () => {
-			_metadata[6] = 0.5
-			runtime.webgpu.draw()
+			if(_metadata) {
+				if(_metadata[6] === -1) {
+					_metadata[6] = 0.5
+					document.querySelector('.comparison').style.display = 'flex'
+				}
+				runtime.webgpu.draw()
+			}
 		}
 		// execution control
 		const init = (function(){
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
+			stats.display()// still placeholder
 			// pointer mapping
+			let moveSlider
 			_viewbox.addEventListener('mousedown', (event) => {
-				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'move'}			
+				if (event.button === 0) {
+					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
+					if(event.target.closest('.slider, .comparison, .handler')) {
+						moveSlider = (eventmove) => {
+							wipe(eventmove)
+						}
+						_viewbox.addEventListener('mousemove', moveSlider)
+					}
+				}
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
+				if(moveSlider) {
+					_viewbox.removeEventListener('mousemove', moveSlider)
+					moveSlider = null
+				}
 				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
 			})
 			_viewbox.addEventListener('wheel', (event) => {
@@ -317,10 +347,8 @@
 					console.log('pointer zoom => callback(canvas update) pointer default')
 				}
 			})
-			// placeholder for missing runtime init
-			stats.display()
 			async function loadhandler(context) {
-				console.log('viewbox loadhandler')
+				console.info('viewbox loadhandler')
 				_source = context
 				document.querySelector('.comparison').style.display = 'none'
 				_metadata = new Float32Array([
@@ -342,6 +370,7 @@
 	const demo = (function() {
 		const source = {
 			init : async (context) => {
+				viewbox.stats.input.delta = performance.now()
 				let bits = await context.files[0].arrayBuffer()
 				let bytes = new Uint8Array(bits)
 				let blob = new Blob([bytes], {type: 'image/png'})
@@ -349,6 +378,7 @@
 				let source
 				source = new Image()
 				source.onload = () => {
+					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
 					URL.revokeObjectURL(source.src)
 					viewbox.init(source) 
 				}
@@ -357,7 +387,6 @@
 		}
 		const exec = () => {
 			viewbox.render()
-			document.querySelector('.comparison').style.display = 'flex'
 		}
 		return {source, exec}
 	})()
