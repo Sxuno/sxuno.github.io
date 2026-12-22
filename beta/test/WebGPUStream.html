@@ -86,11 +86,11 @@
 		})()
 	}
 	const viewbox = (function() { // TODO: rethink allocations
-		let _size // current : viewbox.clientWidth
+		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : image object
-		let _viewbox // current : viewbox element ... keep it?
+		let _source // current : dataobject with identifier?
+		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
 		const runtime = (function() {
 			const webgpu = (function() {

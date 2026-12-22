@@ -84,29 +84,29 @@
 		})()
 	}
 	const viewbox = (function() { // TODO: rethink allocations
-		let _size // current : viewbox.clientWidth
+		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : image object
-		let _viewbox // current : viewbox element ... keep it?
+		let _source // current : dataobject with identifier?
+		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
-		let _isdirty
-		let _rafID
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {
+				let _isdirty
+				let _rafID
 				const stop = () => {
 					cancelAnimationFrame(_rafID)
 					_isdirty = 0
 				}
-				const sourcecallback = () => {
+				const callback = () => {
 					let now = performance.now()
 					viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
 					viewbox.stats.input.delta = now
 					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
 					_isdirty = 1
 					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
-					_source.video.requestVideoFrameCallback(sourcecallback)
+					_source.video.requestVideoFrameCallback(callback)
 				}
 				const draw = () => {
 					if(_isdirty) {
@@ -144,7 +144,8 @@
 					}
 					_rafID = requestAnimationFrame(draw)
 				}
-				return {draw, sourcecallback, stop}
+				const init = () => {}
+				return {draw, callback, stop}
 			})()
 			return {webworker}
 		})()
@@ -217,7 +218,7 @@
 		// methods
 		const zoom = () => {}
 		const move = () => {} // consider namespace pan (once more)
-		const wipe = (event) => {
+		const wipe = (event) => { // update allocations to _rendertarget mutation?
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.video.videoWidth, rect.height / _source.video.videoHeight)
 			let renderWidth = _source.video.videoWidth * scale
@@ -236,10 +237,11 @@
 				runtime.webworker.draw()
 			}			
 		}
+		// execution control
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
-			// pointer mapping
+			// pointer mapping // TODO: may wrap in module
 			_viewbox.addEventListener('mousedown', (event) => {
 				if (event.button === 0) {
 					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
@@ -282,13 +284,13 @@
 					1.0, // scale
 				])
 				requestAnimationFrame(runtime.webworker.draw)
-				_source.video.requestVideoFrameCallback(runtime.webworker.sourcecallback)
+				_source.video.requestVideoFrameCallback(runtime.webworker.callback)
 			}
 			return loadhandler
 		})()
 		return {init, render, runtime, profiler, settings, stats}
 	})()
-	const demo = (function() {
+	const demo = (function() { // update to source.stream.src equivalent to source.image?
 		const source = {
 			init : async (context) => {
 				viewbox.stats.input.delta = performance.now()
@@ -297,30 +299,24 @@
 		const exec = () => {viewbox.render()}
 		return {exec, source}
 	})()
-	// ---------
-	// TEST
-	// ---------
-	if(true){
-		async function init(context) {
-			stream = {
-				video: document.createElement('video'),
-				onload: () => {
-					viewbox.init(stream)
-				},
-				set src(context) {
-					stream.video.srcObject = context
-					stream.video.muted = true
-					stream.video.playsInline = true
-					stream.video.play()
-					stream.video.onloadeddata = () => {if (typeof stream.onload === 'function') {stream.onload()}}
-				},
-				get src() {return stream.video.srcObject}
-			}
-			let _display = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
-			_display.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime.webworker.stop()})
-			stream.src = _display
+	// TODO: move to demo.source
+	async function init(context) {
+		stream = {
+			video: document.createElement('video'),
+			onload: () => {viewbox.init(stream)},
+			set src(context) {
+				stream.video.srcObject = context
+				stream.video.muted = true
+				stream.video.playsInline = true
+				stream.video.play()
+				stream.video.onloadeddata = () => {if (typeof stream.onload === 'function') {stream.onload()}}
+			},
+			get src() {return stream.video.srcObject}
 		}
-		document.querySelector('.configuration button').onclick = (event) => init(event.target)
-		document.querySelector('.exec button').onclick = (event) => demo.exec()
+		let _display = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
+		_display.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime.webworker.stop()})
+		stream.src = _display
 	}
+	document.querySelector('.configuration button').onclick = (event) => init(event.target)
+	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>

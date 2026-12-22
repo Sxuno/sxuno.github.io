@@ -83,15 +83,19 @@
 		})()
 	}
 	const viewbox = (function() { // TODO: rethink allocations
-		let _size // current : viewbox.clientWidth
+		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : image object
-		let _viewbox // current : viewbox element ... keep it?
+		let _source // current : dataobject with identifier?
+		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {
+				let _isdirty
+				let _rafID
+				const stop = () => {}
+				const callback = () => {}
 				const draw = () => {
 					viewbox.stats.renderer.delta = performance.now()
 					let scale = Math.min(_context.canvas.width / _source.naturalWidth, _context.canvas.height / _source.naturalHeight)
@@ -126,7 +130,7 @@
 					}
 					return loadhandler
 				})
-				return {init, draw}
+				return {init, draw, callback, stop}
 			})()
 			return {webworker}
 		})()
@@ -203,8 +207,7 @@
 		const move = () => {
 			// target viewbox : move image position
 		}
-		const wipe = (event) => {
-			// concept
+		const wipe = (event) => { // update allocations to _rendertarget mutation?
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.naturalWidth, rect.height / _source.naturalHeight)
 			let renderWidth = _source.naturalWidth * scale
@@ -227,7 +230,7 @@
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
-			// pointer mapping
+			// pointer mapping // TODO: may wrap in module
 			_viewbox.addEventListener('mousedown', (event) => {
 				if (event.button === 0) {
 					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
@@ -275,7 +278,7 @@
 		})()
 		return {init, render, runtime, profiler, settings, stats}
 	})()
-	const demo = (function() {
+	const demo = (function() { // update to source.frame.src? equivalent to source.video? (update to source.stream)
 		const source = {
 			init : async (context) => {
 				viewbox.stats.input.delta = performance.now()

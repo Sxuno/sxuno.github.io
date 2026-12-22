@@ -83,11 +83,11 @@
 		})()
 	}
 	const viewbox = (function() { // TODO: rethink allocations
-		let _size // current : viewbox.clientWidth
+		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : image object
-		let _viewbox // current : viewbox element ... keep it?
+		let _source // current : dataobject with identifier?
+		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
 		// TEMP FIX MEMORY LEAK
 		let _texture
@@ -96,8 +96,7 @@
 			const webgpu = (function() {
 				let _adapter
 				let _device
-				let _format
-				
+				let _format				
 				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
 					viewbox.stats.renderer.delta = performance.now()
 					// BUFFER
@@ -296,7 +295,7 @@
 		// methods
 		const zoom = () => {}
 		const move = () => {} // consider namespace pan (once more)
-		const wipe = (event) => {
+		const wipe = (event) => { // update allocations to _rendertarget mutation?
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.naturalWidth, rect.height / _source.naturalHeight)
 			let renderWidth = _source.naturalWidth * scale
@@ -363,7 +362,7 @@
 	})()
 	const demo = (function() {
 		const source = {
-			init : async (context) => {
+			init : async (context) => { // update to source.stream.src equivalent to source.image?
 				viewbox.stats.input.delta = performance.now()
 				let bits = await context.files[0].arrayBuffer()
 				let bytes = new Uint8Array(bits)
