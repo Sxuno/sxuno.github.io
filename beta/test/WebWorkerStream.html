@@ -55,6 +55,7 @@
 	<div class = 'stats'>
 		<div class = 'input' ></div>
 		<div class = 'renderer'></div>
+		<div class = 'output'></div>
 		<button>[x]</button>
 	</div>	
 </section>
@@ -89,11 +90,62 @@
 		let _source // current : image object
 		let _viewbox // current : viewbox element ... keep it?
 		let _metadata // current : shader && render conditions
+		let _isdirty
+		let _rafID
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {
-
-			})
+				const stop = () => {
+					cancelAnimationFrame(_rafID)
+					_isdirty = 0
+				}
+				const sourcecallback = () => {
+					let now = performance.now()
+					viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
+					viewbox.stats.input.delta = now
+					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
+					_isdirty = 1
+					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
+					_source.video.requestVideoFrameCallback(sourcecallback)
+				}
+				const draw = () => {
+					if(_isdirty) {
+						let now = performance.now()
+						viewbox.stats.renderer.framedelta = now - viewbox.stats.renderer.delta
+						viewbox.stats.renderer.delta = now
+						viewbox.stats.renderer.fps = 1 / ( viewbox.stats.renderer.framedelta / 1000)
+						let scale = Math.min(_context.canvas.width / _source.video.videoWidth, _context.canvas.height / _source.video.videoHeight)
+						let renderWidth = _source.video.videoWidth * scale
+						let renderHeight = _source.video.videoHeight * scale
+						let offsetX = (_context.canvas.width - renderWidth) / 2
+						let offsetY = (_context.canvas.height - renderHeight) /2
+						const frame = new VideoFrame(_source.video, { // change scope for frame update on stream stop (for wipe/zoom/move)
+							timestamp: performance.now() * 1000
+						})
+						_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
+						if(_metadata[6] === -1) {
+							_context.drawImage(frame, offsetX, offsetY, renderWidth, renderHeight)
+						} else {
+							let uvx = _metadata[6]
+							let srcSplit = _source.video.videoWidth * uvx
+							let dstSplit = renderWidth * uvx
+							_context.drawImage(frame, 
+								0, 0, srcSplit, _source.video.videoHeight,
+								offsetX, offsetY, dstSplit, renderHeight)
+							_context.filter = 'saturate(0%)'
+							_context.drawImage(frame,
+								srcSplit, 0, _source.video.videoWidth - srcSplit, _source.video.videoHeight,
+								offsetX + dstSplit, offsetY, renderWidth - dstSplit, renderHeight)
+							_context.filter = 'none'
+						}
+						frame.close()
+						viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
+						_isdirty = 0
+					}
+					_rafID = requestAnimationFrame(draw)
+				}
+				return {draw, sourcecallback, stop}
+			})()
 			return {webworker}
 		})()
 		const settings = (function() {
@@ -165,21 +217,40 @@
 		// methods
 		const zoom = () => {}
 		const move = () => {} // consider namespace pan (once more)
-		const wipe = () => {}
+		const wipe = (event) => {
+			let rect = _viewbox.getBoundingClientRect()
+			let scale = Math.min(rect.width / _source.video.videoWidth, rect.height / _source.video.videoHeight)
+			let renderWidth = _source.video.videoWidth * scale
+			let offsetX = (rect.width - renderWidth) / 2
+			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
+			_metadata[6] = uvx
+			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
+			runtime.webworker.draw()
+		}
 		const render = () => { // consider namespace reconstruct
-			document.querySelector('.comparison').style.display = 'flex'
-			_compare = 1
-			// runtime.webworker.draw()
+			if(_metadata) {
+				if(_metadata[6] === -1) {
+					_metadata[6] = 0.5
+					document.querySelector('.comparison').style.display = 'flex'
+				}
+				runtime.webworker.draw()
+			}			
 		}
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
 			// pointer mapping
 			_viewbox.addEventListener('mousedown', (event) => {
-				if(event.button == 0 && event.target === _rendertarget.canvas) {event.target.style.cursor = 'move'}
+				if (event.button === 0) {
+					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
+					if(event.target.closest('.slider, .comparison, .handler')) {
+						_viewbox.addEventListener('mousemove', wipe)
+					}
+				}
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
-				if(event.button == 0 && event.target === _rendertarget.canvas) {event.target.style.cursor = 'default'}
+				_viewbox.removeEventListener('mousemove', wipe)
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}
 			})
 			_viewbox.addEventListener('wheel', (event) => {
 				if(event.target === _rendertarget.canvas) {
@@ -189,6 +260,17 @@
 			})
 			async function loadhandler(context) {
 				console.log('viewbox loadhandler')
+				_viewbox.querySelector('.comparison').style.display = 'none'
+				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
+				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
+					_viewbox.append(_rendertarget)
+					stats.display()
+					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					_rendertarget.width = _size
+					_rendertarget.height = _size * (9/16)
+					_context = _rendertarget.getContext('2d')
+				}
+				_source = context // lifetime placeholder
 				_metadata = new Float32Array([
 					_context.canvas.width,
 					_context.canvas.height,
@@ -199,10 +281,11 @@
 					-1.0, // splitpos
 					1.0, // scale
 				])
+				requestAnimationFrame(runtime.webworker.draw)
+				_source.video.requestVideoFrameCallback(runtime.webworker.sourcecallback)
 			}
 			return loadhandler
 		})()
-
 		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
@@ -214,117 +297,27 @@
 		const exec = () => {viewbox.render()}
 		return {exec, source}
 	})()
-	// scopehacks
-	let _compare
-	let _viewbox = document.querySelector('.viewbox') // Scope hack
-	let _rendertarget = document.createElement('canvas')
-	let _context
 	// ---------
-	// rVFC TEST
+	// TEST
 	// ---------
 	if(true){
-		let scale
-		let renderWidth
-		let renderHeight
-		let offsetX
-		let offsetY	
-		let isdirty
-		// framebudgetpercentage = ( renderer.frametime / input.framedelta ) * 100
-		let profilerInput = document.querySelector('.stats .input')
-		let profilerRenderer = document.querySelector('.stats .renderer')
-		function inputprofiler() {
-			let now = performance.now()
-			viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
-			viewbox.stats.input.delta = now
-			viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
-			profilerInput.textContent = Math.trunc(viewbox.stats.input.fps)
-			viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
-			stream.video.requestVideoFrameCallback(inputprofiler)
-		}
-		let rafID
-		function render(context) { 
-				if(isdirty) {
-					const frame = new VideoFrame(stream.video, {
-						timestamp: performance.now() * 1000
-					})
-					let now = performance.now()
-					profilerRenderer.textContent = `${(Math.trunc(viewbox.stats.renderer.frametime * 100) / 100).toFixed(2)} ms` // lastframe
-					viewbox.stats.renderer.framedelta = now - viewbox.stats.renderer.delta
-					viewbox.stats.renderer.delta = now
-					viewbox.stats.renderer.fps = 1 / ( viewbox.stats.renderer.framedelta / 1000)
-					_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
-					if(_compare) {
-						_context.drawImage(frame, 
-							0, 0, stream.video.videoWidth / 2, stream.video.videoHeight,
-							offsetX, offsetY, renderWidth / 2, renderHeight
-						)
-						_context.filter = 'saturate(0%)'
-						_context.drawImage(frame,
-							stream.video.videoWidth / 2, 0, stream.video.videoWidth / 2, stream.video.videoHeight,
-							offsetX + renderWidth / 2, offsetY, renderWidth - renderWidth /2, renderHeight
-						)
-						_context.filter = 'none'
-					} else {
-						_context.drawImage(frame, offsetX, offsetY, renderWidth, renderHeight)
-					}
-					frame.close()
-					viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
-					isdirty = 0
-				}
-			rafID = requestAnimationFrame(render)	
-			// stream.video.requestVideoFrameCallback(render)
-		}
-		function rendercallback() {
-			let now = performance.now()
-			viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
-			viewbox.stats.input.delta = now
-			viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
-			profilerInput.textContent = Math.trunc(viewbox.stats.input.fps)	
-			isdirty = 1
-			viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
-			stream.video.requestVideoFrameCallback(rendercallback)
-		}
-		let stream
 		async function init(context) {
 			stream = {
 				video: document.createElement('video'),
 				onload: () => {
-					document.querySelector('.comparison').style.display = 'none'
-					_compare = 0
-					// stream.video.requestVideoFrameCallback(inputprofiler)	
-					if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
-						_viewbox.append(_rendertarget)
-						_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
-						_context = _rendertarget.getContext('2d')
-						_context.canvas.width = 1080
-						_context.canvas.height = _context.canvas.width * 0.5625 
-						viewbox.stats.display()
-					}				
-					// canvas resolution matching
-					scale = Math.min(_context.canvas.width / stream.video.videoWidth, _context.canvas.height / stream.video.videoHeight)
-					renderWidth = stream.video.videoWidth * scale
-					renderHeight = stream.video.videoHeight * scale
-					offsetX = (_context.canvas.width - renderWidth) / 2
-					offsetY = (_context.canvas.height - renderHeight) /2
-					requestAnimationFrame(render)
-					stream.video.requestVideoFrameCallback(rendercallback)
+					viewbox.init(stream)
 				},
 				set src(context) {
 					stream.video.srcObject = context
 					stream.video.muted = true
 					stream.video.playsInline = true
 					stream.video.play()
-					stream.video.onloadeddata = () => {
-						if (typeof stream.onload === 'function') {stream.onload()}
-					}
+					stream.video.onloadeddata = () => {if (typeof stream.onload === 'function') {stream.onload()}}
 				},
 				get src() {return stream.video.srcObject}
 			}
 			let _display = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
-			_display.getVideoTracks()[0].addEventListener('ended', () => {
-				cancelAnimationFrame(rafID)
-				isdirty = 0
-			})
+			_display.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime.webworker.stop()})
 			stream.src = _display
 		}
 		document.querySelector('.configuration button').onclick = (event) => init(event.target)

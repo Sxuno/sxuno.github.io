@@ -99,14 +99,13 @@
 					let renderHeight = _source.naturalHeight * scale
 					let offsetX = (_context.canvas.width - renderWidth) / 2
 					let offsetY = (_context.canvas.height - renderHeight) / 2
+					_context.clearRect(0,0, _size, _size*(9/16))
 					if(_metadata[6] === -1) {
-						_context.clearRect(0,0, _size, _size*(9/16))
 						_context.drawImage(_source, offsetX, offsetY, renderWidth, renderHeight)
 					} else {
 					let uvx = _metadata[6]
 					let srcSplit = _source.naturalWidth * uvx
 					let dstSplit = renderWidth * uvx
-					_context.clearRect(0,0, _size, _size*(9/16))
 					_context.drawImage(_source,
 						0, 0, srcSplit, _source.naturalHeight,
 						offsetX, offsetY, dstSplit,renderHeight
@@ -248,7 +247,7 @@
 				}
 			})
 			function loadhandler(context) {
-				// reset comparison
+				console.info('viewbox loadhandler')
 				_viewbox.querySelector('.comparison').style.display = 'none'
 				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
 				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
