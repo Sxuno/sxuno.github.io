@@ -97,13 +97,16 @@
 				let _adapter
 				let _device
 				let _format
+				const stop = (function() {
+					console.log('runtime webgpu stop')
+				})
 				const draw = (function() {
 
 				})
 				const init = (function() {
 
 				})
-				return {init, draw}
+				return {init, draw, stop}
 			})()
 			return {webgpu}
 		})()
@@ -137,7 +140,21 @@
 		const render = () => {}
 		// execution control
 		const init = (function() {
-			async function loadhandler() {
+			_viewbox = document.querySelector('.viewbox')
+			_rendertarget = document.createElement('canvas')
+			async function loadhandler(context) {
+				console.log('viewbox loadhandler')
+				_viewbox.querySelector('.comparison').style.display = 'none'
+				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
+				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
+					_viewbox.append(_rendertarget)
+					stats.display()
+					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					_rendertarget.width = _size
+					_rendertarget.height = _size * (9/16)
+					_context = _rendertarget.getContext('2d')
+				}
+				_source = context // lifetime placeholder
 				_metadata = new Float32Array([
 					_context.canvas.width,
 					_context.canvas.height,
@@ -150,14 +167,45 @@
 				])
 			}
 			return loadhandler
-		})
+		})()
 		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
-		const source = {}
+		// placeholder
+		let _runtime = 'webgpu'
+		const source = {
+			init : async (context) => {
+				// concept // basic logic for branching by type
+				let element = document.createElement('video')
+				let _source = { // inline branching
+					get data() {return element},
+					get width() {return element.videoWidth},
+					get height() {return element.videoHeight},
+					get continues() {return 1},
+					set src(value) {
+						element.srcObject = value
+						element.muted = true
+						element.playsInline = true
+						element.play()
+					},
+					get src() {return element.srcObject},
+				}
+				const ready = () => {
+					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
+					viewbox.init(_source)
+				}
+				// if else branch
+				let _mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
+				viewbox.stats.input.delta = performance.now()
+				_mediastream.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime[_runtime].stop()}) // name one of it pipeline? or call it with config.runtime?
+				element.onloadeddata = ready
+				_source.src = _mediastream
+			}
+
+		}
 		const exec = () => {}
 		return {exec, source}
 	})()
-	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
+	document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>

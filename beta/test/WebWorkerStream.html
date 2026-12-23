@@ -301,9 +301,13 @@
 	})()
 	// TODO: move to demo.source
 	async function init(context) {
-		stream = {
+		
+		stream = {			
 			video: document.createElement('video'),
-			onload: () => {viewbox.init(stream)},
+			onload: () => {
+				viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
+				viewbox.init(stream)
+			},
 			set src(context) {
 				stream.video.srcObject = context
 				stream.video.muted = true
@@ -314,6 +318,7 @@
 			get src() {return stream.video.srcObject}
 		}
 		let _display = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
+		viewbox.stats.input.delta = performance.now()
 		_display.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime.webworker.stop()})
 		stream.src = _display
 	}
