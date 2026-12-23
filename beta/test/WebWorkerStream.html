@@ -106,7 +106,7 @@
 					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
 					_isdirty = 1
 					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
-					_source.video.requestVideoFrameCallback(callback)
+					_source.element.requestVideoFrameCallback(callback)
 				}
 				const draw = () => {
 					if(_isdirty) {
@@ -114,12 +114,12 @@
 						viewbox.stats.renderer.framedelta = now - viewbox.stats.renderer.delta
 						viewbox.stats.renderer.delta = now
 						viewbox.stats.renderer.fps = 1 / ( viewbox.stats.renderer.framedelta / 1000)
-						let scale = Math.min(_context.canvas.width / _source.video.videoWidth, _context.canvas.height / _source.video.videoHeight)
-						let renderWidth = _source.video.videoWidth * scale
-						let renderHeight = _source.video.videoHeight * scale
+						let scale = Math.min(_context.canvas.width / _source.width, _context.canvas.height / _source.height)
+						let renderWidth = _source.width * scale
+						let renderHeight = _source.height * scale
 						let offsetX = (_context.canvas.width - renderWidth) / 2
 						let offsetY = (_context.canvas.height - renderHeight) /2
-						const frame = new VideoFrame(_source.video, { // change scope for frame update on stream stop (for wipe/zoom/move)
+						const frame = new VideoFrame(_source.element, { // change scope for frame update on stream stop (for wipe/zoom/move)
 							timestamp: performance.now() * 1000
 						})
 						_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
@@ -127,14 +127,14 @@
 							_context.drawImage(frame, offsetX, offsetY, renderWidth, renderHeight)
 						} else {
 							let uvx = _metadata[6]
-							let srcSplit = _source.video.videoWidth * uvx
+							let srcSplit = _source.width * uvx
 							let dstSplit = renderWidth * uvx
 							_context.drawImage(frame, 
-								0, 0, srcSplit, _source.video.videoHeight,
+								0, 0, srcSplit, _source.height,
 								offsetX, offsetY, dstSplit, renderHeight)
 							_context.filter = 'saturate(0%)'
 							_context.drawImage(frame,
-								srcSplit, 0, _source.video.videoWidth - srcSplit, _source.video.videoHeight,
+								srcSplit, 0, _source.width - srcSplit, _source.height,
 								offsetX + dstSplit, offsetY, renderWidth - dstSplit, renderHeight)
 							_context.filter = 'none'
 						}
@@ -220,8 +220,8 @@
 		const move = () => {} // consider namespace pan (once more)
 		const wipe = (event) => { // update allocations to _rendertarget mutation?
 			let rect = _viewbox.getBoundingClientRect()
-			let scale = Math.min(rect.width / _source.video.videoWidth, rect.height / _source.video.videoHeight)
-			let renderWidth = _source.video.videoWidth * scale
+			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
+			let renderWidth = _source.width * scale
 			let offsetX = (rect.width - renderWidth) / 2
 			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
 			_metadata[6] = uvx
@@ -276,52 +276,54 @@
 				_metadata = new Float32Array([
 					_context.canvas.width,
 					_context.canvas.height,
-					_source.naturalWidth,
-					_source.naturalHeight,
+					_source.width,
+					_source.height,
 					0.0, // center X
 					0.0, // center Y
 					-1.0, // splitpos
 					1.0, // scale
 				])
 				requestAnimationFrame(runtime.webworker.draw)
-				_source.video.requestVideoFrameCallback(runtime.webworker.callback)
+				_source.element.requestVideoFrameCallback(runtime.webworker.callback)
 			}
 			return loadhandler
 		})()
 		return {init, render, runtime, profiler, settings, stats}
 	})()
-	const demo = (function() { // update to source.stream.src equivalent to source.image?
-		const source = {
+	const demo = (function() {
+		let _runtime = 'webworker' // placeholder
+		const source = {			
 			init : async (context) => {
+				// concept // basic logic for branching by type
+				let element = document.createElement('video')
+				let source = { // inline branching
+					get element() {return element},
+					get width() {return element.videoWidth},
+					get height() {return element.videoHeight},
+					get continues() {return 1},
+					set src(value) {
+						element.srcObject = value
+						element.muted = true
+						element.playsInline = true
+						element.play()
+					},
+					get src() {return element.srcObject},
+				}
+				const ready = () => {
+					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
+					viewbox.init(source)
+				}
+				// if else branch
+				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
 				viewbox.stats.input.delta = performance.now()
+				mediastream.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime[_runtime].stop()}) // name one of it pipeline? or call it with config.runtime?
+				element.onloadeddata = ready
+				source.src = mediastream
 			}
 		}
 		const exec = () => {viewbox.render()}
 		return {exec, source}
 	})()
-	// TODO: move to demo.source
-	async function init(context) {
-		
-		stream = {			
-			video: document.createElement('video'),
-			onload: () => {
-				viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
-				viewbox.init(stream)
-			},
-			set src(context) {
-				stream.video.srcObject = context
-				stream.video.muted = true
-				stream.video.playsInline = true
-				stream.video.play()
-				stream.video.onloadeddata = () => {if (typeof stream.onload === 'function') {stream.onload()}}
-			},
-			get src() {return stream.video.srcObject}
-		}
-		let _display = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
-		viewbox.stats.input.delta = performance.now()
-		_display.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime.webworker.stop()})
-		stream.src = _display
-	}
-	document.querySelector('.configuration button').onclick = (event) => init(event.target)
+	document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>

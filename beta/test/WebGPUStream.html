@@ -57,9 +57,6 @@
 		<div class = 'renderer'></div>
 		<button>[x]</button>
 	</div>
-	<div class = 'renderer'>
-		<canvas></canvas>
-	</div>	
 </section>
 <section class = 'exec'>
 	<button>reconstruct</button>
@@ -171,14 +168,13 @@
 		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
-		// placeholder
-		let _runtime = 'webgpu'
+		let _runtime = 'webgpu' // placeholder
 		const source = {
 			init : async (context) => {
 				// concept // basic logic for branching by type
 				let element = document.createElement('video')
-				let _source = { // inline branching
-					get data() {return element},
+				let source = { // inline branching
+					get element() {return element},
 					get width() {return element.videoWidth},
 					get height() {return element.videoHeight},
 					get continues() {return 1},
@@ -192,16 +188,15 @@
 				}
 				const ready = () => {
 					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
-					viewbox.init(_source)
+					viewbox.init(source)
 				}
 				// if else branch
-				let _mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
+				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
 				viewbox.stats.input.delta = performance.now()
-				_mediastream.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime[_runtime].stop()}) // name one of it pipeline? or call it with config.runtime?
+				mediastream.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime[_runtime].stop()}) // name one of it pipeline? or call it with config.runtime?
 				element.onloadeddata = ready
-				_source.src = _mediastream
+				source.src = mediastream
 			}
-
 		}
 		const exec = () => {}
 		return {exec, source}
