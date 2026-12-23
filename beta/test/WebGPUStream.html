@@ -155,8 +155,8 @@
 				_metadata = new Float32Array([
 					_context.canvas.width,
 					_context.canvas.height,
-					_source.naturalWidth,
-					_source.naturalHeight,
+					_source.width,
+					_source.height,
 					0.0, // center X
 					0.0, // center Y
 					-1.0, // splitpos
@@ -192,9 +192,9 @@
 				}
 				// if else branch
 				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
-				viewbox.stats.input.delta = performance.now()
 				mediastream.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime[_runtime].stop()}) // name one of it pipeline? or call it with config.runtime?
 				element.onloadeddata = ready
+				viewbox.stats.input.delta = performance.now()
 				source.src = mediastream
 			}
 		}
