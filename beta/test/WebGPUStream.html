@@ -98,6 +98,7 @@
 				let _format
 				let _isdirty // not yet inuse multi input type logic needs to support it first // note : without, possible frame pacing issues
 				let _rafID
+				let _metabuffer
 				const stop = () => {
 					cancelAnimationFrame(_rafID)
 					_isdirty = 0
@@ -114,12 +115,14 @@
 				const draw = async () => { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
 					viewbox.stats.renderer.delta = performance.now()
 					// BUFFER
-					let _metabuffer = _device.createBuffer({
+					if(!_texture) {
+					_metabuffer = _device.createBuffer({
 							label: 'metadata',
 							size: _metadata.byteLength,
 							usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
 							mappedAtCreation: false,
 						})
+					}
 					_device.queue.writeBuffer(_metabuffer, 0, _metadata)
 					if(!_texture) { // TEMP FIX MEMORY LEAK CONDITON
 						_texture = _device.createTexture({
@@ -368,7 +371,7 @@
 					get element() {return element},
 					get width() {return element.videoWidth},
 					get height() {return element.videoHeight},
-					get continues() {return 1},
+					get continues() {return (!element.paused && !element.ended) ? 1 : 0; },
 					set src(value) {
 						element.srcObject = value
 						element.muted = true
