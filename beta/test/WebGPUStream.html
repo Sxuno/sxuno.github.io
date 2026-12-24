@@ -89,21 +89,169 @@
 		let _source // current : dataobject with identifier?
 		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
+		// TEMP FIX MEMORY LEAK
+		let _texture
 		const runtime = (function() {
 			const webgpu = (function() {
 				let _adapter
 				let _device
 				let _format
-				const stop = (function() {
-					console.log('runtime webgpu stop')
-				})
-				const draw = (function() {
-
-				})
-				const init = (function() {
-
-				})
-				return {init, draw, stop}
+				let _isdirty // not yet inuse multi input type logic needs to support it first // note : without, possible frame pacing issues
+				let _rafID
+				const stop = () => {
+					cancelAnimationFrame(_rafID)
+					_isdirty = 0
+				}
+				const callback = () => {
+					let now = performance.now()
+					viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
+					viewbox.stats.input.delta = now
+					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
+					_isdirty = 1
+					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
+					_source.element.requestVideoFrameCallback(callback)				
+				}
+				const draw = async () => { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
+					viewbox.stats.renderer.delta = performance.now()
+					// BUFFER
+					let _metabuffer = _device.createBuffer({
+							label: 'metadata',
+							size: _metadata.byteLength,
+							usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+							mappedAtCreation: false,
+						})
+					_device.queue.writeBuffer(_metabuffer, 0, _metadata)
+					if(!_texture) { // TEMP FIX MEMORY LEAK CONDITON
+						_texture = _device.createTexture({
+							size: [_source.width, _source.height],
+							format: 'rgba8unorm',
+							usage: 	GPUTextureUsage.TEXTURE_BINDING |
+									GPUTextureUsage.COPY_DST |
+									GPUTextureUsage.RENDER_ATTACHMENT
+						})
+						if(!_source.continues) {
+							_device.queue.copyExternalImageToTexture(
+								{ source: _source.element},
+								{ texture: _texture },
+								[_source.width, _source.height]
+							)
+						}
+					}
+					if(_source.continues) {
+						const frame = new VideoFrame(_source.element, {
+							timestamp: performance.now() * 1000
+						})
+						const bitmap = await createImageBitmap(frame)
+						frame.close()
+						_device.queue.copyExternalImageToTexture(
+							{ source: bitmap},
+							{ texture: _texture },
+							[_source.width, _source.height]
+						)
+						bitmap.close()
+					}
+					// SHADER	
+					let	_shader = _device.createShaderModule({
+						code: `
+							struct Metadata {
+								canvasSize: vec2<f32>,
+								textureSize: vec2<f32>,
+								movePos: vec2<f32>,
+								splitPos: f32,
+								zoom: f32,
+							};
+							struct VertexOut {
+								@builtin(position) clip_pos: vec4f,
+								@location(0) uv: vec2f,
+							};
+							@group(0) @binding(0) var<uniform> metadata : Metadata;
+							@group(0) @binding(1) var sourceTexture: texture_2d<f32>;
+							@vertex
+							fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOut {
+								let corner = vec2f(f32(idx & 1u), f32((idx >> 1u) & 1u));
+								let scale = min(metadata.canvasSize.x / metadata.textureSize.x, metadata.canvasSize.y / metadata.textureSize.y);
+								let ndc_scale = (metadata.textureSize * scale) / metadata.canvasSize;
+								let clip = (corner * 2.0 - 1.0) * ndc_scale;
+								return VertexOut(vec4f(clip, 0.0, 1.0), vec2f(corner.x, 1.0 - corner.y));
+							}
+							@fragment
+							fn fs_main(in: VertexOut) -> @location(0) vec4f {
+								let coord = vec2i(clamp(in.uv * metadata.textureSize, vec2f(0.0), metadata.textureSize - 1.0));
+								let color = textureLoad(sourceTexture, coord, 0);
+								let gray = vec4f(vec3f(dot(color.rgb, vec3f(0.2126, 0.7152, 0.0722))), color.a);
+								let showGray = (metadata.splitPos >= 0.0) && (in.uv.x >= metadata.splitPos);
+								return select(color, gray, showGray);
+							}`
+					})
+					// PIPELINE
+					let _bindGroupLayout = _device.createBindGroupLayout({
+						entries: [
+							{binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX, buffer: { type: 'uniform'}},
+							{binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {sampleType: 'float', viewDimension: '2d'}},
+						]
+					})
+					let _bindGroup = _device.createBindGroup({
+						label: 'sfr',
+						layout: _bindGroupLayout,
+						entries: [
+							{binding: 0, resource: {buffer: _metabuffer}},
+							{binding: 1, resource: _texture.createView()},
+						]
+					})
+					let _pipelineLayout = _device.createPipelineLayout({bindGroupLayouts: [_bindGroupLayout]})
+					let _pipeline = _device.createRenderPipeline({
+						layout: _pipelineLayout,
+						vertex: {
+							module: _shader,
+							entryPoint: 'vs_main',
+							buffers: []
+						},
+						fragment: {
+							module: _shader,
+							entryPoint: 'fs_main',
+							targets: [{ format: _format}]
+						},
+						primitive: {topology: 'triangle-strip'}
+					})
+					let _descriptor = {
+						colorAttachments: [{
+							view: _context.getCurrentTexture().createView(),
+							loadOp: 'clear',
+							storeOp: 'store',
+							clearValue: {r: 0, g: 0, b: 0, a: 0},
+						}]
+					}
+					// DRAW
+					const commandEncoder = _device.createCommandEncoder()
+					const passEncoder = commandEncoder.beginRenderPass(_descriptor)
+					passEncoder.setPipeline(_pipeline)
+					passEncoder.setBindGroup(0, _bindGroup)
+					passEncoder.draw(4)
+					passEncoder.end()
+					_device.queue.submit([commandEncoder.finish()])
+					viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
+					if (_source.continues) {
+						_rafID = requestAnimationFrame(draw)
+					}
+				}
+				const init = (async function() {
+					// DEVICE // TODO: ensure device setup at pagload // defere context setup to loadhandler
+					_adapter = await navigator.gpu?.requestAdapter()
+					if(!_adapter) return
+					_device = await _adapter.requestDevice()
+					if(!_device) return
+					_format = navigator.gpu.getPreferredCanvasFormat()
+					// CONTEXT
+					_context = _rendertarget.getContext('webgpu')
+					_context.configure({
+						device: _device,
+						format: _format,
+						alphaMode: 'premultiplied'
+					})
+					async function loadhandler(){console.log('webgpu loadhandler')}
+					return loadhandler
+				})()
+				return {init, draw, callback, stop}
 			})()
 			return {webgpu}
 		})()
@@ -120,7 +268,7 @@
 			const input = {}
 			const output = {}
 			const renderer = {}
-			return {display, input, output}
+			return {display, input, output, renderer}
 		})()
 		const profiler = (function() {
 			const init = (function(){
@@ -133,12 +281,48 @@
 		})()
 		const zoom = () => {}
 		const move = () => {}
-		const wipe = () => {}
-		const render = () => {}
+		const wipe = (event) => {
+			let rect = _viewbox.getBoundingClientRect()
+			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
+			let renderWidth = _source.width * scale
+			let offsetX = (rect.width - renderWidth) / 2
+			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
+			_metadata[6] = uvx
+			if(_source.continues === 0) {runtime.webgpu.draw()}
+			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
+		}
+		const render = () => {
+			if(_metadata) {
+				if(_metadata[6] === -1) {
+					_metadata[6] = 0.5
+					document.querySelector('.comparison').style.display = 'flex'
+				}
+				if(_source.continues === 0) {runtime.webgpu.draw()}
+			}
+		}
 		// execution control
 		const init = (function() {
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
+			// pointer mapping // TODO: may wrap in module
+			_viewbox.addEventListener('mousedown', (event) => {
+				if (event.button === 0) {
+					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
+					if(event.target.closest('.slider, .comparison, .handler')) {
+						_viewbox.addEventListener('mousemove', wipe)
+					}
+				}
+			})
+			_viewbox.addEventListener('mouseup', (event) => {
+				_viewbox.removeEventListener('mousemove', wipe)
+				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
+			})
+			_viewbox.addEventListener('wheel', (event) => {
+				if(event.target === _rendertarget) {
+					event.preventDefault()
+					console.log('pointer zoom => callback(canvas update) pointer default')
+				}
+			})
 			async function loadhandler(context) {
 				console.log('viewbox loadhandler')
 				_viewbox.querySelector('.comparison').style.display = 'none'
@@ -149,7 +333,7 @@
 					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
 					_rendertarget.width = _size
 					_rendertarget.height = _size * (9/16)
-					_context = _rendertarget.getContext('2d')
+					_context = _context ? _context : _rendertarget.getContext('webgpu')
 				}
 				_source = context // lifetime placeholder
 				_metadata = new Float32Array([
@@ -162,6 +346,13 @@
 					-1.0, // splitpos
 					1.0, // scale
 				])
+				_texture = null
+				if(_source.continues) {	
+					requestAnimationFrame(runtime.webgpu.draw)
+					_source.element.requestVideoFrameCallback(runtime.webgpu.callback)
+				} else {
+					runtime.webgpu.draw()
+				}
 			}
 			return loadhandler
 		})()
@@ -192,13 +383,13 @@
 				}
 				// if else branch
 				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
-				mediastream.getVideoTracks()[0].addEventListener('ended', () => {viewbox.runtime[_runtime].stop()}) // name one of it pipeline? or call it with config.runtime?
+				mediastream.getVideoTracks()[0].addEventListener('ended', () => viewbox.runtime[_runtime].stop()) // name one of it pipeline? or call it with config.runtime?
 				element.onloadeddata = ready
 				viewbox.stats.input.delta = performance.now()
 				source.src = mediastream
 			}
 		}
-		const exec = () => {}
+		const exec = () => {viewbox.render()}
 		return {exec, source}
 	})()
 	document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)

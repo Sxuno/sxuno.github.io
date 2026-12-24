@@ -210,15 +210,12 @@
 					if(!_device) return
 					_format = navigator.gpu.getPreferredCanvasFormat()
 					// CONTEXT
-					document.querySelector('.viewbox').append(_rendertarget)
 					_context = _rendertarget.getContext('webgpu')
 					_context.configure({
 						device: _device,
 						format: _format,
 						alphaMode: 'premultiplied'
 					})
-					_context.canvas.width = 1440 // get from viewbox
-					_context.canvas.height = 1440 * (9/16) // get from viewbox
 					async function loadhandler(){console.log('webgpu loadhandler')}
 					return loadhandler
 				})()
@@ -295,7 +292,7 @@
 		// methods
 		const zoom = () => {}
 		const move = () => {} // consider namespace pan (once more)
-		const wipe = (event) => { // update allocations to _rendertarget mutation?
+		const wipe = (event) => {
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
 			let renderWidth = _source.width * scale
@@ -318,7 +315,6 @@
 		const init = (function(){
 			_viewbox = document.querySelector('.viewbox')
 			_rendertarget = document.createElement('canvas')
-			stats.display()// still placeholder? needs condition once at source init
 			// pointer mapping // TODO: may wrap in module
 			_viewbox.addEventListener('mousedown', (event) => {
 				if (event.button === 0) {
@@ -340,10 +336,17 @@
 			})
 			async function loadhandler(context) {
 				console.info('viewbox loadhandler')
-				_texture = null // TEMP FIX MEMORY LEAK open gate
-				_source = context
 				_viewbox.querySelector('.comparison').style.display = 'none'
 				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
+				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
+					_viewbox.append(_rendertarget)
+					stats.display()
+					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					_rendertarget.width = _size
+					_rendertarget.height = _size * (9/16)
+					_context = _context ? _context : _rendertarget.getContext('webgpu') // NOTE CONTEXT FROM RUNTIME CONFIG
+				}
+				_source = context // lifetime placeholder
 				_metadata = new Float32Array([
 						_context.canvas.width,
 						_context.canvas.height,
@@ -354,13 +357,16 @@
 						-1.0, // splitpos
 						1.0, // scale
 				])
-				runtime.webgpu.draw()
+				_texture = null // TEMP FIX MEMORY LEAK open gate
+				
 			}
 			return loadhandler
 		})()
 		return {init, render, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
+		let _type = 'frame' // placeholder
+		let _runtime = 'webgpu' // placeholder
 		const source = {
 			init : async (context) => {
 				let element = new Image()
