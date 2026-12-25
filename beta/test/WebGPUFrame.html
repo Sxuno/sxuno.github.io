@@ -86,122 +86,163 @@
 		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : dataobject with identifier?
-		let _viewbox // current : viewbox element ... keep it!
+		let _source
+		let _viewbox
 		let _metadata // current : shader && render conditions
-		// TEMP FIX MEMORY LEAK
-		let _texture
+		let _frame
 		// modules
 		const runtime = (function() {
 			const webgpu = (function() {
 				let _adapter
 				let _device
-				let _format				
-				const draw = (function() { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
-					viewbox.stats.renderer.delta = performance.now()
-					// BUFFER
-					let _metabuffer = _device.createBuffer({
-							label: 'metadata',
-							size: _metadata.byteLength,
-							usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-							mappedAtCreation: false,
-						})
-					_device.queue.writeBuffer(_metabuffer, 0, _metadata)
-					if(!_texture) { // TEMP FIX MEMORY LEAK CONDITON
-						_texture = _device.createTexture({
-							size: [_source.width, _source.height],
-							format: 'rgba8unorm',
-							usage: 	GPUTextureUsage.TEXTURE_BINDING |
-									GPUTextureUsage.COPY_DST |
-									GPUTextureUsage.RENDER_ATTACHMENT
-						})
-						_device.queue.copyExternalImageToTexture(
-							{ source: _source.element},
-							{ texture: _texture },
-							[_source.width, _source.height]
-						)
-					}
-					// SHADER	
-					let	_shader = _device.createShaderModule({
-						code: `
-							struct Metadata {
-								canvasSize: vec2<f32>,
-								textureSize: vec2<f32>,
-								movePos: vec2<f32>,
-								splitPos: f32,
-								zoom: f32,
-							};
-							struct VertexOut {
-								@builtin(position) clip_pos: vec4f,
-								@location(0) uv: vec2f,
-							};
-							@group(0) @binding(0) var<uniform> metadata : Metadata;
-							@group(0) @binding(1) var sourceTexture: texture_2d<f32>;
-							@vertex
-							fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOut {
-								let corner = vec2f(f32(idx & 1u), f32((idx >> 1u) & 1u));
-								let scale = min(metadata.canvasSize.x / metadata.textureSize.x, metadata.canvasSize.y / metadata.textureSize.y);
-								let ndc_scale = (metadata.textureSize * scale) / metadata.canvasSize;
-								let clip = (corner * 2.0 - 1.0) * ndc_scale;
-								return VertexOut(vec4f(clip, 0.0, 1.0), vec2f(corner.x, 1.0 - corner.y));
+				let _format
+				let _isdirty
+				let _rafID
+				let _metabuffer
+				const stop = () => {
+					cancelAnimationFrame(_rafID)
+					_isdirty = 0
+				}
+				const callback = () => {
+					let now = performance.now()
+					viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
+					viewbox.stats.input.delta = now
+					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
+					_isdirty = 1
+					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
+					// _rafID = requestAnimationFrame(draw)
+					_source.element.requestVideoFrameCallback(callback)
+				}
+				const draw = () => { // TODO: .separate pipeline init .add scheduling logic for createImageBitmape
+					if(_isdirty || (_source.continues === 0)) {
+						viewbox.stats.renderer.delta = performance.now()
+						// BUFFER
+						if(!_frame) {
+							_metabuffer = _device.createBuffer({
+								label: 'metadata',
+								size: _metadata.byteLength,
+								usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+								mappedAtCreation: false,
+							})
+						}
+						_device.queue.writeBuffer(_metabuffer, 0, _metadata)
+						if(!_frame) {
+							_frame = _device.createTexture({
+								size: [_source.width, _source.height],
+								format: 'rgba8unorm',
+								usage: 	GPUTextureUsage.TEXTURE_BINDING |
+										GPUTextureUsage.COPY_DST |
+										GPUTextureUsage.RENDER_ATTACHMENT
+							})
+							if(!_source.continues) {
+								_device.queue.copyExternalImageToTexture(
+									{ source: _source.element},
+									{ texture: _frame },
+									[_source.width, _source.height]
+								)
 							}
-							@fragment
-							fn fs_main(in: VertexOut) -> @location(0) vec4f {
-								let coord = vec2i(clamp(in.uv * metadata.textureSize, vec2f(0.0), metadata.textureSize - 1.0));
-								let color = textureLoad(sourceTexture, coord, 0);
-								let gray = vec4f(vec3f(dot(color.rgb, vec3f(0.2126, 0.7152, 0.0722))), color.a);
-								let showGray = (metadata.splitPos >= 0.0) && (in.uv.x >= metadata.splitPos);
-								return select(color, gray, showGray);
-							}`
-					})
-					// PIPELINE
-					let _bindGroupLayout = _device.createBindGroupLayout({
-						entries: [
-							{binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX, buffer: { type: 'uniform'}},
-							{binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {sampleType: 'float', viewDimension: '2d'}},
-						]
-					})
-					let _bindGroup = _device.createBindGroup({
-						label: 'sfr',
-						layout: _bindGroupLayout,
-						entries: [
-							{binding: 0, resource: {buffer: _metabuffer}},
-							{binding: 1, resource: _texture.createView()},
-						]
-					})
-					let _pipelineLayout = _device.createPipelineLayout({bindGroupLayouts: [_bindGroupLayout]})
-					let _pipeline = _device.createRenderPipeline({
-						layout: _pipelineLayout,
-						vertex: {
-							module: _shader,
-							entryPoint: 'vs_main',
-							buffers: []
-						},
-						fragment: {
-							module: _shader,
-							entryPoint: 'fs_main',
-							targets: [{ format: _format}]
-						},
-						primitive: {topology: 'triangle-strip'}
-					})
-					let _descriptor = {
-						colorAttachments: [{
-							view: _context.getCurrentTexture().createView(),
-							loadOp: 'clear',
-							storeOp: 'store',
-							clearValue: {r: 0, g: 0, b: 0, a: 0},
-						}]
+						}
+						/* works async only : best gpu only version for linux
+						if(_source.continues) {
+							const frame = new VideoFrame(_source.element, {
+								timestamp: performance.now() * 1000
+							})
+							const bitmap = await createImageBitmap(frame)
+							frame.close()
+							_device.queue.copyExternalImageToTexture(
+								{ source: bitmap},
+								{ texture: _frame },
+								[_source.width, _source.height]
+							)
+							bitmap.close()
+						}
+						*/
+						// SHADER	
+						let	_shader = _device.createShaderModule({
+							code: `
+								struct Metadata {
+									canvasSize: vec2<f32>,
+									textureSize: vec2<f32>,
+									movePos: vec2<f32>,
+									splitPos: f32,
+									zoom: f32,
+								};
+								struct VertexOut {
+									@builtin(position) clip_pos: vec4f,
+									@location(0) uv: vec2f,
+								};
+								@group(0) @binding(0) var<uniform> metadata : Metadata;
+								@group(0) @binding(1) var sourceTexture: texture_2d<f32>;
+								@vertex
+								fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOut {
+									let corner = vec2f(f32(idx & 1u), f32((idx >> 1u) & 1u));
+									let scale = min(metadata.canvasSize.x / metadata.textureSize.x, metadata.canvasSize.y / metadata.textureSize.y);
+									let ndc_scale = (metadata.textureSize * scale) / metadata.canvasSize;
+									let clip = (corner * 2.0 - 1.0) * ndc_scale;
+									return VertexOut(vec4f(clip, 0.0, 1.0), vec2f(corner.x, 1.0 - corner.y));
+								}
+								@fragment
+								fn fs_main(in: VertexOut) -> @location(0) vec4f {
+									let coord = vec2i(clamp(in.uv * metadata.textureSize, vec2f(0.0), metadata.textureSize - 1.0));
+									let color = textureLoad(sourceTexture, coord, 0);
+									let gray = vec4f(vec3f(dot(color.rgb, vec3f(0.2126, 0.7152, 0.0722))), color.a);
+									let showGray = (metadata.splitPos >= 0.0) && (in.uv.x >= metadata.splitPos);
+									return select(color, gray, showGray);
+								}`
+						})
+						// PIPELINE
+						let _bindGroupLayout = _device.createBindGroupLayout({
+							entries: [
+								{binding: 0, visibility: GPUShaderStage.FRAGMENT | GPUShaderStage.VERTEX, buffer: { type: 'uniform'}},
+								{binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: {sampleType: 'float', viewDimension: '2d'}},
+							]
+						})
+						let _bindGroup = _device.createBindGroup({
+							label: 'sfr',
+							layout: _bindGroupLayout,
+							entries: [
+								{binding: 0, resource: {buffer: _metabuffer}},
+								{binding: 1, resource: _frame.createView()},
+							]
+						})
+						let _pipelineLayout = _device.createPipelineLayout({bindGroupLayouts: [_bindGroupLayout]})
+						let _pipeline = _device.createRenderPipeline({
+							layout: _pipelineLayout,
+							vertex: {
+								module: _shader,
+								entryPoint: 'vs_main',
+								buffers: []
+							},
+							fragment: {
+								module: _shader,
+								entryPoint: 'fs_main',
+								targets: [{ format: _format}]
+							},
+							primitive: {topology: 'triangle-strip'}
+						})
+						let _descriptor = {
+							colorAttachments: [{
+								view: _context.getCurrentTexture().createView(),
+								loadOp: 'clear',
+								storeOp: 'store',
+								clearValue: {r: 0, g: 0, b: 0, a: 0},
+							}]
+						}
+						// DRAW
+						const commandEncoder = _device.createCommandEncoder()
+						const passEncoder = commandEncoder.beginRenderPass(_descriptor)
+						passEncoder.setPipeline(_pipeline)
+						passEncoder.setBindGroup(0, _bindGroup)
+						passEncoder.draw(4)
+						passEncoder.end()
+						_device.queue.submit([commandEncoder.finish()])
+						viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
+						_isdirty = 0
 					}
-					// DRAW
-					const commandEncoder = _device.createCommandEncoder()
-					const passEncoder = commandEncoder.beginRenderPass(_descriptor)
-					passEncoder.setPipeline(_pipeline)
-					passEncoder.setBindGroup(0, _bindGroup)
-					passEncoder.draw(4)
-					passEncoder.end()
-					_device.queue.submit([commandEncoder.finish()])
-					viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
-				})
+					if (_source.continues) {
+						_rafID = requestAnimationFrame(draw)
+					}
+				}
 				const init = (async function() {
 					// DEVICE // TODO: ensure device setup at pagload // defere context setup to loadhandler
 					_adapter = await navigator.gpu?.requestAdapter()
@@ -341,12 +382,12 @@
 				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
 					_viewbox.append(_rendertarget)
 					stats.display()
-					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					_size = _viewbox.clientWidth
 					_rendertarget.width = _size
 					_rendertarget.height = _size * (9/16)
 					_context = _context ? _context : _rendertarget.getContext('webgpu') // NOTE CONTEXT FROM RUNTIME CONFIG
 				}
-				_source = context // lifetime placeholder
+				_source = context
 				_metadata = new Float32Array([
 						_context.canvas.width,
 						_context.canvas.height,
@@ -357,8 +398,10 @@
 						-1.0, // splitpos
 						1.0, // scale
 				])
-				_texture = null // TEMP FIX MEMORY LEAK open gate
-				
+				_frame = null
+				console.log(_source.continues)
+				requestAnimationFrame(runtime.webgpu.draw)
+				if(_source.continues) {_source.element.requestVideoFrameCallback(runtime.webgpu.callback)}
 			}
 			return loadhandler
 		})()

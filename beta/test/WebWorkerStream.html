@@ -88,14 +88,14 @@
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
 		let _source
-		let _viewbox // current : viewbox element ... keep it!
+		let _viewbox
 		let _metadata // current : shader && render conditions
+		let _frame
 		// modules
 		const runtime = (function() {
 			const webworker = (function() {
 				let _isdirty
 				let _rafID
-				let _frame
 				const stop = () => {
 					cancelAnimationFrame(_rafID)
 				}
@@ -121,9 +121,7 @@
 						let offsetY = (_context.canvas.height - renderHeight) /2
 						if(_source.continues || !_frame) {
 							_frame?.close()
-							_frame = new VideoFrame(_source.element, {
-								timestamp: performance.now() * 1000
-							})
+							_frame = new VideoFrame(_source.element, {timestamp: performance.now() * 1000})
 						}
 						_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
 						if(_metadata[6] === -1) {
@@ -222,7 +220,7 @@
 		// methods
 		const zoom = () => {}
 		const move = () => {} // consider namespace pan (once more)
-		const wipe = (event) => { // update allocations to _rendertarget mutation?
+		const wipe = (event) => {
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
 			let renderWidth = _source.width * scale
@@ -238,7 +236,7 @@
 					_metadata[6] = 0.5
 					document.querySelector('.comparison').style.display = 'flex'
 				}
-				runtime.webworker.draw()
+				runtime.webworker.draw() // consider pipeline[_runtime].draw
 			}			
 		}
 		// execution control
@@ -276,7 +274,7 @@
 					_rendertarget.height = _size * (9/16)
 					_context = _rendertarget.getContext('2d')
 				}
-				_source = context // lifetime placeholder
+				_source = context
 				_metadata = new Float32Array([
 					_context.canvas.width,
 					_context.canvas.height,
@@ -287,8 +285,11 @@
 					-1.0, // splitpos
 					1.0, // scale
 				])
+				_frame = null
 				requestAnimationFrame(runtime.webworker.draw)
-				_source.element.requestVideoFrameCallback(runtime.webworker.callback)
+				if(_source.continues) {
+					_source.element.requestVideoFrameCallback(runtime.webworker.callback)
+				}
 			}
 			return loadhandler
 		})()
