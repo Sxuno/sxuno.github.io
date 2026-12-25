@@ -86,7 +86,7 @@
 		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : dataobject with identifier?
+		let _source
 		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
 		// TEMP FIX MEMORY LEAK
@@ -110,6 +110,7 @@
 					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
 					_isdirty = 1
 					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
+					// _rafID = requestAnimationFrame(draw)
 					_source.element.requestVideoFrameCallback(callback)				
 				}
 				const draw = async () => { // TODO: .separate buffer/pipeline setup from drawcalls .add buffer update method
@@ -134,7 +135,7 @@
 						})
 						if(!_source.continues) {
 							_device.queue.copyExternalImageToTexture(
-								{ source: _source.element},
+								{ source: _source.element },
 								{ texture: _texture },
 								[_source.width, _source.height]
 							)
@@ -259,15 +260,28 @@
 			return {webgpu}
 		})()
 		const settings = (function() {
-			let _menu
-			function init() {}
-			function display() {}
+			let _menu = document.querySelector('.settings menu')
+			function init(context) {
+				// context based entries :: stream = weights switch static / dynamic || as model configuration
+			}
+			function display() {
+				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex' }
+				else {_menu.style.display = 'none'}
+			}
+			_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
+			document.querySelector('.settings > button').onclick = (event) => display()
 			return {display}
 		})()
 		const stats = (function() {
-			let _stats
-			let _settings
-			function display() {}
+			let _stats = document.querySelector('.stats')
+			let _settings = document.querySelector('.settings input')
+			function display() {
+				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
+				else {
+					_stats.style.display = 'none'
+					_settings.checked = false
+				}
+			}
 			const input = {}
 			const output = {}
 			const renderer = {}
@@ -291,8 +305,9 @@
 			let offsetX = (rect.width - renderWidth) / 2
 			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
 			_metadata[6] = uvx
-			if(_source.continues === 0) {runtime.webgpu.draw()}
 			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
+			if(_source.continues === 0) {runtime.webgpu.draw()}
+			// requestAnimationFrame(runtime.webgpu.draw)
 		}
 		const render = () => {
 			if(_metadata) {
@@ -301,6 +316,7 @@
 					document.querySelector('.comparison').style.display = 'flex'
 				}
 				if(_source.continues === 0) {runtime.webgpu.draw()}
+				// requestAnimationFrame(runtime.webgpu.draw)
 			}
 		}
 		// execution control
@@ -371,7 +387,7 @@
 					get element() {return element},
 					get width() {return element.videoWidth},
 					get height() {return element.videoHeight},
-					get continues() {return (!element.paused && !element.ended) ? 1 : 0; },
+					get continues() {return (!element.paused && !element.ended) ? 1 : 0},
 					set src(value) {
 						element.srcObject = value
 						element.muted = true
