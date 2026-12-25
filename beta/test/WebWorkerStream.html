@@ -87,7 +87,7 @@
 		let _size // current : viewbox.clientWidth move to _rendertarget?
 		let _rendertarget // current : canvas element | planned : renderWidth renderHeight ....
 		let _context // curent : canvas context
-		let _source // current : dataobject with identifier?
+		let _source
 		let _viewbox // current : viewbox element ... keep it!
 		let _metadata // current : shader && render conditions
 		// modules
@@ -95,9 +95,9 @@
 			const webworker = (function() {
 				let _isdirty
 				let _rafID
+				let _frame
 				const stop = () => {
 					cancelAnimationFrame(_rafID)
-					_isdirty = 0
 				}
 				const callback = () => {
 					let now = performance.now()
@@ -109,7 +109,7 @@
 					_source.element.requestVideoFrameCallback(callback)
 				}
 				const draw = () => {
-					if(_isdirty) {
+					if(_isdirty || (_source.continues === 0)) {
 						let now = performance.now()
 						viewbox.stats.renderer.framedelta = now - viewbox.stats.renderer.delta
 						viewbox.stats.renderer.delta = now
@@ -119,30 +119,34 @@
 						let renderHeight = _source.height * scale
 						let offsetX = (_context.canvas.width - renderWidth) / 2
 						let offsetY = (_context.canvas.height - renderHeight) /2
-						const frame = new VideoFrame(_source.element, { // change scope for frame update on stream stop (for wipe/zoom/move)
-							timestamp: performance.now() * 1000
-						})
+						if(_source.continues || !_frame) {
+							_frame?.close()
+							_frame = new VideoFrame(_source.element, {
+								timestamp: performance.now() * 1000
+							})
+						}
 						_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
 						if(_metadata[6] === -1) {
-							_context.drawImage(frame, offsetX, offsetY, renderWidth, renderHeight)
+							_context.drawImage(_frame, offsetX, offsetY, renderWidth, renderHeight)
 						} else {
 							let uvx = _metadata[6]
 							let srcSplit = _source.width * uvx
 							let dstSplit = renderWidth * uvx
-							_context.drawImage(frame, 
+							_context.drawImage(_frame, 
 								0, 0, srcSplit, _source.height,
 								offsetX, offsetY, dstSplit, renderHeight)
 							_context.filter = 'saturate(0%)'
-							_context.drawImage(frame,
+							_context.drawImage(_frame,
 								srcSplit, 0, _source.width - srcSplit, _source.height,
 								offsetX + dstSplit, offsetY, renderWidth - dstSplit, renderHeight)
 							_context.filter = 'none'
 						}
-						frame.close()
 						viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
 						_isdirty = 0
 					}
-					_rafID = requestAnimationFrame(draw)
+					if (_source.continues) {
+						_rafID = requestAnimationFrame(draw)
+					}
 				}
 				const init = () => {}
 				return {draw, callback, stop}
@@ -300,7 +304,7 @@
 					get element() {return element},
 					get width() {return element.videoWidth},
 					get height() {return element.videoHeight},
-					get continues() {return 1},
+					get continues() {return (!element.paused && !element.ended) ? 1 : 0},
 					set src(value) {
 						element.srcObject = value
 						element.muted = true
