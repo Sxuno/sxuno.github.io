@@ -146,9 +146,7 @@
 					}
 				}
 				const init = (function() {
-					async function loadhandler() {
-						console.log('webworker loadhandler')
-					}
+					async function loadhandler() {console.info('webworker loadhandler')}
 					return loadhandler
 				})
 				return {init, draw, callback, stop}
@@ -171,7 +169,8 @@
 		const stats = (function() {
 			// placeholder for arraybuffer
 			let _delta
-			let _load
+			let _media
+			let _weights
 			let _rVFCcpudelta
 			let _rVFCcpuframedelta
 			let _rVFCcpuframetime
@@ -183,7 +182,7 @@
 
 			let _stats = document.querySelector('.stats')
 			let _settings = document.querySelector('.settings input')
-			function display() { // replace with viewbox.element.stats.display ?
+			function display() { // replace with viewbox.profiler.display !
 				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
 				else {
 					_stats.style.display = 'none'
@@ -193,8 +192,10 @@
 			const load = {
 				get delta() {return _delta},
 				set delta(value) {_delta = value},
-				get source() {return _load},
-				set source(value) {_load = value},
+				get source() {return _media},
+				set source(value) {_media = value},
+				get weights() {return _weights},
+				set weights(value) {_weights = value}
 			}
 			const rAF = {
 				cpu : {
@@ -217,8 +218,7 @@
 					get framedelta() {return _rVFCcpuframedelta},
 					set framedelta(value) {_rVFCcpuframedelta = value},
 					get frametime() {return _rVFCcpuframetime},
-					set frametime(value) {_rVFCcpuframetime = value},
-					
+					set frametime(value) {_rVFCcpuframetime = value},	
 				},
 				gpu : { // placeholder
 				},
@@ -354,17 +354,17 @@
 					}
 				}
 			})
+			_viewbox.addEventListener('wheel', (event) => {
+				if(event.target === _rendertarget) {
+					event.preventDefault()
+					zoom(event)
+				}
+			})
 			window.addEventListener('mouseup', (event) => {
 				if (event.button === 0) {
 					_viewbox.removeEventListener('mousemove', wipe)
 					_viewbox.removeEventListener('mousemove', pan)
 					_rendertarget.style.cursor = 'default'
-				}
-			})
-			_viewbox.addEventListener('wheel', (event) => {
-				if(event.target === _rendertarget) {
-					event.preventDefault()
-					zoom(event)
 				}
 			})
 			function loadhandler(context) {
