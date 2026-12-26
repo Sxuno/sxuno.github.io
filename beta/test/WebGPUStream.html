@@ -106,7 +106,7 @@
 					let now = performance.now()
 					viewbox.stats.rVFC.cpu.framedelta = now - viewbox.stats.rVFC.cpu.delta
 					viewbox.stats.rVFC.cpu.delta = now
-					viewbox.stats.rVFC.cpu.fps = 1 / ( viewbox.stats.rVFC.cpu.framedelta / 1000)
+					viewbox.stats.rVFC.fps = 1 / ( viewbox.stats.rVFC.cpu.framedelta / 1000)
 					_isdirty = 1
 					viewbox.stats.rVFC.cpu.frametime = performance.now() - viewbox.stats.rVFC.cpu.delta
 					// _rafID = requestAnimationFrame(draw)
@@ -117,7 +117,7 @@
 						let now = performance.now()
 						viewbox.stats.rAF.cpu.framedelta = now - viewbox.stats.rAF.cpu.delta
 						viewbox.stats.rAF.cpu.delta = now
-						viewbox.stats.rAF.cpu.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
+						viewbox.stats.rAF.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
 						// BUFFER
 						if(!_frame) {
 						_metabuffer = _device.createBuffer({
@@ -174,9 +174,13 @@
 								@vertex
 								fn vs_main(@builtin(vertex_index) idx: u32) -> VertexOut {
 									let corner = vec2f(f32(idx & 1u), f32((idx >> 1u) & 1u));
-									let scale = min(metadata.canvasSize.x / metadata.textureSize.x, metadata.canvasSize.y / metadata.textureSize.y);
+									let scale = min(metadata.canvasSize.x / metadata.textureSize.x, metadata.canvasSize.y / metadata.textureSize.y) * metadata.zoom;
 									let ndc_scale = (metadata.textureSize * scale) / metadata.canvasSize;
-									let clip = (corner * 2.0 - 1.0) * ndc_scale;
+
+									// Subtract movePos (flipping Y because 2D canvas +Y is down, WebGPU NDC +Y is up)
+									let ndc_offset = vec2f(-metadata.movePos.x, metadata.movePos.y) * 2.0 * ndc_scale;
+									let clip = (corner * 2.0 - 1.0) * ndc_scale + ndc_offset;
+
 									return VertexOut(vec4f(clip, 0.0, 1.0), vec2f(corner.x, 1.0 - corner.y));
 								}
 								@fragment
@@ -310,12 +314,12 @@
 					get framedelta() {return _rAFcpuframedelta},
 					set framedelta(value) {_rAFcpuframedelta = value},
 					get frametime() {return _rAFcpuframetime},
-					set frametime(value) {_rAFcpuframetime = value},
-					get fps() {return _rAFcpufps},
-					set fps(value) {_rAFcpufps = value},
+					set frametime(value) {_rAFcpuframetime = value},	
 				},
 				gpu : { // placeholder
-				}
+				},
+				get fps() {return _rAFcpufps},
+				set fps(value) {_rAFcpufps = value},
 			}
 			const rVFC = {
 				cpu : {
@@ -325,11 +329,12 @@
 					set framedelta(value) {_rVFCcpuframedelta = value},
 					get frametime() {return _rVFCcpuframetime},
 					set frametime(value) {_rVFCcpuframetime = value},
-					get fps() {return _rVFCcpufps},
-					set fps(value) {_rVFCcpufps = value},
+					
 				},
 				gpu : { // placeholder
-				}
+				},
+				get fps() {return _rVFCcpufps}, 
+				set fps(value) {_rVFCcpufps = value},
 			}
 			document.querySelector('.stats button').onclick = (event) => display()
 			return {display, load, rVFC, rAF}
@@ -343,24 +348,76 @@
 			})()
 			return {init}
 		})()
-		const zoom = () => {}
-		const move = () => {}
-		const wipe = (event) => {
+		// methods // update allocations to _rendertarget mutation?
+		const zoom = (event) => { // needs raf isbusy gate fires to frequently
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
+			let prev = _metadata[7]
+			let zoom = event.deltaY < 0 ? 1.1 : 0.9
+			_metadata[7] = Math.min(10, Math.max(0.25, _metadata[7] * zoom))
+			let renderWidth = _source.width * scale * _metadata[7]
+			let renderHeight = _source.height * scale * _metadata[7]
+			let ratio = 1 - prev / _metadata[7]
+			_metadata[4] += ((event.clientX - rect.left - rect.width / 2) / (renderWidth * prev / _metadata[7]) + _metadata[4]) * ratio
+			_metadata[5] += ((event.clientY - rect.top - rect.height / 2) / (renderHeight * prev / _metadata[7]) + _metadata[5]) * ratio
+			let xMax = Math.abs(renderWidth - rect.width) / (2 * renderWidth)
+			let yMax = Math.abs(renderHeight - rect.height) / (2 * renderHeight)
+			_metadata[4] = Math.min(xMax, Math.max(-xMax, _metadata[4]))
+			_metadata[5] = Math.min(yMax, Math.max(-yMax, _metadata[5]))
+			if(_metadata[6] !== -1) {
+				let offsetX = (rect.width - renderWidth) / 2 - (_metadata[4] * renderWidth)
+				let sliderX = _viewbox.querySelector('.comparison').offsetLeft
+				_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
+			}
+			if(_source.continues === 0) {runtime.webgpu.draw()}
+		}
+		const pan = (event) => {
+			if((event.movementX !== 0) || (event.movementY !== 0)) {
+				let rect = _viewbox.getBoundingClientRect()
+				let scale = Math.min(rect.width / _source.width, rect.height / _source.height) * _metadata[7]
+				let renderWidth = _source.width * scale
+				let renderHeight = _source.height * scale
+				let dpi = window.devicePixelRatio
+				let xMax
+				let yMax
+				if(false) {// ZOOMED
+					xMax = Math.max(0, (renderWidth - rect.width) / (2 * renderWidth))
+					yMax = Math.max(0, (renderHeight - rect.height) / (2 * renderHeight))}
+				else {// LETTERBOX
+					xMax = Math.abs(renderWidth - rect.width) / (2 * renderWidth)
+					yMax = Math.abs(renderHeight - rect.height) / (2  * renderHeight)}
+				_metadata[4] = Math.min(xMax, Math.max(-xMax, _metadata[4] - (event.movementX / dpi) / renderWidth))
+				_metadata[5] = Math.min(yMax, Math.max(-yMax, _metadata[5] - (event.movementY / dpi) / renderHeight))
+				if(_metadata[6] !== -1) {
+					let offset = _viewbox.querySelector('.comparison').offsetLeft
+					_metadata[6] = Math.min(1, Math.max(0, (offset - ((rect.width - renderWidth) / 2 - _metadata[4] * renderWidth)) / renderWidth))
+				}
+				if(_source.continues === 0) {runtime.webgpu.draw()}
+			}
+		}
+		const wipe = (event) => {
+			let rect = _viewbox.getBoundingClientRect()
+			let scale = Math.min(rect.width / _source.width, rect.height / _source.height) * _metadata[7]
 			let renderWidth = _source.width * scale
-			let offsetX = (rect.width - renderWidth) / 2
-			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
-			_metadata[6] = uvx
-			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
+			let offsetX = (rect.width - renderWidth) / 2 - (_metadata[4] * renderWidth)
+			let sliderX = Math.min(rect.width, Math.max(0, event.clientX - rect.left))
+			_viewbox.querySelector('.comparison').style.left = `${sliderX}px`
+			_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
 			if(_source.continues === 0) {runtime.webgpu.draw()}
 			// requestAnimationFrame(runtime.webgpu.draw)
 		}
-		const render = () => {
+		const reconstruct = () => {
 			if(_metadata) {
-				if(_metadata[6] === -1) {
-					_metadata[6] = 0.5
-					document.querySelector('.comparison').style.display = 'flex'
+				if (_metadata[6] === -1) {
+					let rect = _viewbox.getBoundingClientRect()
+					let scale = Math.min(rect.width / _source.width, rect.height / _source.height) * _metadata[7]
+					let renderWidth = _source.width * scale
+					let offsetX = (rect.width - renderWidth) / 2 - (_metadata[4] * renderWidth)
+					let sliderX = rect.width / 2
+					let comparison = _viewbox.querySelector('.comparison')
+					comparison.style.display = 'flex'
+					comparison.style.left = `${sliderX}px`
+					_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
 				}
 				if(_source.continues === 0) {runtime.webgpu.draw()}
 				// requestAnimationFrame(runtime.webgpu.draw)
@@ -373,20 +430,26 @@
 			// pointer mapping // TODO: may wrap in module
 			_viewbox.addEventListener('mousedown', (event) => {
 				if (event.button === 0) {
-					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
+					if(event.target === _rendertarget) {
+						event.target.style.cursor = 'move'
+						_viewbox.addEventListener('mousemove', pan)
+					}
 					if(event.target.closest('.slider, .comparison, .handler')) {
 						_viewbox.addEventListener('mousemove', wipe)
 					}
 				}
 			})
-			_viewbox.addEventListener('mouseup', (event) => {
-				_viewbox.removeEventListener('mousemove', wipe)
-				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}	
+			window.addEventListener('mouseup', (event) => {
+				if (event.button === 0) {
+					_viewbox.removeEventListener('mousemove', wipe)
+					_viewbox.removeEventListener('mousemove', pan)
+					_rendertarget.style.cursor = 'default'
+				}
 			})
 			_viewbox.addEventListener('wheel', (event) => {
 				if(event.target === _rendertarget) {
 					event.preventDefault()
-					console.log('pointer zoom => callback(canvas update) pointer default')
+					zoom(event)
 				}
 			})
 			async function loadhandler(context) {
@@ -420,7 +483,7 @@
 			}
 			return loadhandler
 		})()
-		return {init, render, runtime, profiler, settings, stats}
+		return {init, reconstruct, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
 		let _runtime = 'webgpu' // placeholder
@@ -452,7 +515,7 @@
 				source.src = mediastream
 			}
 		}
-		const exec = () => {viewbox.render()}
+		const exec = () => {viewbox.reconstruct()}
 		return {exec, source}
 	})()
 	document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)

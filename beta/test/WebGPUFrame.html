@@ -107,7 +107,7 @@
 					let now = performance.now()
 					viewbox.stats.rVFC.cpu.framedelta = now - viewbox.stats.rVFC.cpu.delta
 					viewbox.stats.rVFC.cpu.delta = now
-					viewbox.stats.rVFC.cpu.fps = 1 / ( viewbox.stats.rVFC.cpu.framedelta / 1000)
+					viewbox.stats.rVFC.fps = 1 / ( viewbox.stats.rVFC.cpu.framedelta / 1000)
 					_isdirty = 1
 					viewbox.stats.rVFC.cpu.frametime = performance.now() - viewbox.stats.rVFC.cpu.delta
 					// _rafID = requestAnimationFrame(draw)
@@ -118,7 +118,7 @@
 						let now = performance.now()
 						viewbox.stats.rAF.cpu.framedelta = now - viewbox.stats.rAF.cpu.delta
 						viewbox.stats.rAF.cpu.delta = now
-						viewbox.stats.rAF.cpu.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
+						viewbox.stats.rAF.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
 						// BUFFER
 						if(!_frame) {
 							_metabuffer = _device.createBuffer({
@@ -319,12 +319,12 @@
 					get framedelta() {return _rAFcpuframedelta},
 					set framedelta(value) {_rAFcpuframedelta = value},
 					get frametime() {return _rAFcpuframetime},
-					set frametime(value) {_rAFcpuframetime = value},
-					get fps() {return _rAFcpufps},
-					set fps(value) {_rAFcpufps = value},
+					set frametime(value) {_rAFcpuframetime = value},	
 				},
 				gpu : { // placeholder
-				}
+				},
+				get fps() {return _rAFcpufps},
+				set fps(value) {_rAFcpufps = value},
 			}
 			const rVFC = {
 				cpu : {
@@ -334,11 +334,12 @@
 					set framedelta(value) {_rVFCcpuframedelta = value},
 					get frametime() {return _rVFCcpuframetime},
 					set frametime(value) {_rVFCcpuframetime = value},
-					get fps() {return _rVFCcpufps},
-					set fps(value) {_rVFCcpufps = value},
+					
 				},
 				gpu : { // placeholder
-				}
+				},
+				get fps() {return _rVFCcpufps}, 
+				set fps(value) {_rVFCcpufps = value},
 			}
 			document.querySelector('.stats button').onclick = (event) => display()
 			return {display, load, rVFC, rAF}
@@ -380,8 +381,8 @@
 			}
 			return {init} 
 		})()	
-		// methods
-		const zoom = (event) => {
+		// methods // update allocations to _rendertarget mutation?
+		const zoom = (event) => { // needs raf isbusy gate fires to frequently
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
 			let prev = _metadata[7]
@@ -401,7 +402,7 @@
 				let sliderX = _viewbox.querySelector('.comparison').offsetLeft
 				_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
 			}
-			runtime.webgpu.draw()
+			if(_source.continues === 0) {runtime.webgpu.draw()}
 		}
 		const pan = (event) => {
 			if((event.movementX !== 0) || (event.movementY !== 0)) {
@@ -424,7 +425,7 @@
 					let offset = _viewbox.querySelector('.comparison').offsetLeft
 					_metadata[6] = Math.min(1, Math.max(0, (offset - ((rect.width - renderWidth) / 2 - _metadata[4] * renderWidth)) / renderWidth))
 				}
-				runtime.webgpu.draw()
+				if(_source.continues === 0) {runtime.webgpu.draw()}
 			}
 		}
 		const wipe = (event) => {
@@ -435,7 +436,7 @@
 			let sliderX = Math.min(rect.width, Math.max(0, event.clientX - rect.left))
 			_viewbox.querySelector('.comparison').style.left = `${sliderX}px`
 			_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
-			runtime.webgpu.draw()
+			if(_source.continues === 0) {runtime.webgpu.draw()}
 		}
 		const reconstruct = () => {
 			if(_metadata) {
@@ -450,7 +451,7 @@
 					comparison.style.left = `${sliderX}px`
 					_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
 				}
-				runtime.webgpu.draw() // consider pipeline[_runtime].draw
+				if(_source.continues === 0) {runtime.webgpu.draw()} // consider pipeline[_runtime].draw
 			}
 		}
 		// execution control
@@ -469,14 +470,12 @@
 					}
 				}
 			})
-			_viewbox.addEventListener('mouseup', (event) => {
-				_viewbox.removeEventListener('mousemove', pan)
-				_viewbox.removeEventListener('mousemove', wipe)
-				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}
-			})
-			_viewbox.addEventListener('mouseleave', () => {
+			window.addEventListener('mouseup', (event) => {
+				if (event.button === 0) {
+					_viewbox.removeEventListener('mousemove', wipe)
 					_viewbox.removeEventListener('mousemove', pan)
 					_rendertarget.style.cursor = 'default'
+				}
 			})
 			_viewbox.addEventListener('wheel', (event) => {
 				if(event.target === _rendertarget) {
