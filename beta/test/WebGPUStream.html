@@ -104,17 +104,20 @@
 				}
 				const callback = () => {
 					let now = performance.now()
-					viewbox.stats.input.framedelta = now - viewbox.stats.input.delta
-					viewbox.stats.input.delta = now
-					viewbox.stats.input.fps = 1 / ( viewbox.stats.input.framedelta / 1000)
+					viewbox.stats.rVFC.cpu.framedelta = now - viewbox.stats.rVFC.cpu.delta
+					viewbox.stats.rVFC.cpu.delta = now
+					viewbox.stats.rVFC.cpu.fps = 1 / ( viewbox.stats.rVFC.cpu.framedelta / 1000)
 					_isdirty = 1
-					viewbox.stats.input.frametime = performance.now() - viewbox.stats.input.delta
+					viewbox.stats.rVFC.cpu.frametime = performance.now() - viewbox.stats.rVFC.cpu.delta
 					// _rafID = requestAnimationFrame(draw)
 					_source.element.requestVideoFrameCallback(callback)
 				}
 				const draw = async () => { // TODO: .separate pipeline init .add schedule logic for createImageBitmap
 					if(_isdirty || (_source.continues === 0)) {
-						viewbox.stats.renderer.delta = performance.now()
+						let now = performance.now()
+						viewbox.stats.rAF.cpu.framedelta = now - viewbox.stats.rAF.cpu.delta
+						viewbox.stats.rAF.cpu.delta = now
+						viewbox.stats.rAF.cpu.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
 						// BUFFER
 						if(!_frame) {
 						_metabuffer = _device.createBuffer({
@@ -231,7 +234,7 @@
 						passEncoder.draw(4)
 						passEncoder.end()
 						_device.queue.submit([commandEncoder.finish()])
-						viewbox.stats.renderer.frametime = performance.now() - viewbox.stats.renderer.delta
+						viewbox.stats.rAF.cpu.frametime = performance.now() - viewbox.stats.rAF.cpu.delta
 						_isdirty = 0
 					}
 					if (_source.continues) {
@@ -273,19 +276,63 @@
 			return {display}
 		})()
 		const stats = (function() {
+			// placeholder for arraybuffer
+			let _delta
+			let _load
+			let _rVFCcpudelta
+			let _rVFCcpuframedelta
+			let _rVFCcpuframetime
+			let _rVFCcpufps
+			let _rAFcpudelta
+			let _rAFcpuframedelta
+			let _rAFcpuframetime
+			let _rAFcpufps
+
 			let _stats = document.querySelector('.stats')
 			let _settings = document.querySelector('.settings input')
-			function display() {
+			function display() { // replace with viewbox.element.stats.display ?
 				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
 				else {
 					_stats.style.display = 'none'
 					_settings.checked = false
 				}
 			}
-			const input = {}
-			const output = {}
-			const renderer = {}
-			return {display, input, output, renderer}
+			const load = {
+				get delta() {return _delta},
+				set delta(value) {_delta = value},
+				get source() {return _load},
+				set source(value) {_load = value},
+			}
+			const rAF = {
+				cpu : {
+					get delta() {return _rAFcpudelta},
+					set delta(value) {_rAFcpudelta = value},
+					get framedelta() {return _rAFcpuframedelta},
+					set framedelta(value) {_rAFcpuframedelta = value},
+					get frametime() {return _rAFcpuframetime},
+					set frametime(value) {_rAFcpuframetime = value},
+					get fps() {return _rAFcpufps},
+					set fps(value) {_rAFcpufps = value},
+				},
+				gpu : { // placeholder
+				}
+			}
+			const rVFC = {
+				cpu : {
+					get delta() {return _rVFCcpudelta},
+					set delta(value) {_rVFCcpudelta = value},
+					get framedelta() {return _rVFCcpuframedelta},
+					set framedelta(value) {_rVFCcpuframedelta = value},
+					get frametime() {return _rVFCcpuframetime},
+					set frametime(value) {_rVFCcpuframetime = value},
+					get fps() {return _rVFCcpufps},
+					set fps(value) {_rVFCcpufps = value},
+				},
+				gpu : { // placeholder
+				}
+			}
+			document.querySelector('.stats button').onclick = (event) => display()
+			return {display, load, rVFC, rAF}
 		})()
 		const profiler = (function() {
 			const init = (function(){
@@ -395,13 +442,13 @@
 					get src() {return element.srcObject},
 				}
 				const ready = () => {
-					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
+					viewbox.stats.load.source = performance.now() - viewbox.stats.load.delta
 					viewbox.init(source)
 				}
 				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
 				mediastream.getVideoTracks()[0].addEventListener('ended', () => viewbox.runtime[_runtime].stop()) // name one of it pipeline? or call it with config.runtime?
 				element.onloadeddata = ready
-				viewbox.stats.input.delta = performance.now()
+				viewbox.stats.load.delta = performance.now()
 				source.src = mediastream
 			}
 		}
