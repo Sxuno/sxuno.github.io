@@ -300,15 +300,18 @@
 		})()
 		return {init, render, runtime, profiler, settings, stats}
 	})()
-	const demo = (function() { // update to source.frame.src? equivalent to source.video? (update to source.stream)
+	const demo = (function() {
+		let _type = 'frame' // placeholder
+		let _runtime = 'webgpu' // placeholder
 		const source = {
 			init : async (context) => {
 				let element = new Image()
+				let stream = element instanceof HTMLVideoElement ? 1 : 0 // test only use _type instead
 				let source = {
 					get element() {return element},
 					get width() {return element.naturalWidth},
 					get height() {return element.naturalHeight},
-					get continues() {return 0},
+					get continues() {return (stream && !element.paused && !element.ended) ? 1 : 0},
 					set src(value) {
 						element.src = value
 					},

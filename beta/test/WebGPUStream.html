@@ -62,7 +62,7 @@
 	<button>reconstruct</button>
 </section>
 <script>
-    // STREAM WEBGUP // NOTE : SCAFFOLDING ONLY NON FUNCTIONAL
+    // STREAM WEBGUP
 	let sfr
 	if (window.location.protocol === 'file:') {
 		let input = document.querySelector('.configuration input:last-child')
@@ -112,7 +112,7 @@
 					// _rafID = requestAnimationFrame(draw)
 					_source.element.requestVideoFrameCallback(callback)
 				}
-				const draw = async () => { // TODO: .separate pipeline init .add scheduling logic for createImageBitmape
+				const draw = async () => { // TODO: .separate pipeline init .add schedule logic for createImageBitmap
 					if(_isdirty || (_source.continues === 0)) {
 						viewbox.stats.renderer.delta = performance.now()
 						// BUFFER
@@ -128,7 +128,7 @@
 						if(!_frame) {
 							_frame = _device.createTexture({
 								size: [_source.width, _source.height],
-								format: 'rgba8unorm',
+								format: _format,
 								usage: 	GPUTextureUsage.TEXTURE_BINDING |
 										GPUTextureUsage.COPY_DST |
 										GPUTextureUsage.RENDER_ATTACHMENT
@@ -354,7 +354,7 @@
 					_rendertarget.height = _size * (9/16)
 					_context = _context ? _context : _rendertarget.getContext('webgpu')
 				}
-				_source = context // lifetime placeholder
+				_source = context
 				_metadata = new Float32Array([
 					_context.canvas.width,
 					_context.canvas.height,
@@ -379,13 +379,13 @@
 		let _runtime = 'webgpu' // placeholder
 		const source = {
 			init : async (context) => {
-				// concept // basic logic for branching by type
 				let element = document.createElement('video')
-				let source = { // inline branching
+				let stream = element instanceof HTMLVideoElement ? 1 : 0 // test only use _type instead
+				let source = {
 					get element() {return element},
 					get width() {return element.videoWidth},
 					get height() {return element.videoHeight},
-					get continues() {return (!element.paused && !element.ended) ? 1 : 0},
+					get continues() {return (stream && !element.paused && !element.ended) ? 1 : 0},
 					set src(value) {
 						element.srcObject = value
 						element.muted = true
@@ -398,7 +398,6 @@
 					viewbox.stats.input.load = performance.now() - viewbox.stats.input.delta
 					viewbox.init(source)
 				}
-				// if else branch
 				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
 				mediastream.getVideoTracks()[0].addEventListener('ended', () => viewbox.runtime[_runtime].stop()) // name one of it pipeline? or call it with config.runtime?
 				element.onloadeddata = ready
