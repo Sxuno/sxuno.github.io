@@ -88,7 +88,7 @@
 		let _context // curent : canvas context
 		let _source
 		let _viewbox
-		let _metadata // current : shader && render conditions
+		let _metadata // current : shader && render conditions // make to object metadata.transform && metadata.stats
 		let _frame
 		// modules
 		const runtime = (function() {
@@ -113,11 +113,11 @@
 						viewbox.stats.rAF.cpu.framedelta = now - viewbox.stats.rAF.cpu.delta
 						viewbox.stats.rAF.cpu.delta = now
 						viewbox.stats.rAF.cpu.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
-						let scale = Math.min(_context.canvas.width / _source.width, _context.canvas.height / _source.height)
+						let scale = (Math.min(_context.canvas.width / _source.width, _context.canvas.height / _source.height)) * _metadata[7]
 						let renderWidth = _source.width * scale
 						let renderHeight = _source.height * scale
-						let offsetX = (_context.canvas.width - renderWidth) / 2
-						let offsetY = (_context.canvas.height - renderHeight) / 2
+						let offsetX = (_context.canvas.width - renderWidth) * 0.5 - (_metadata[4] * renderWidth)
+						let offsetY = (_context.canvas.height - renderHeight) * 0.5 - (_metadata[5] * renderHeight)
 						if(_source.continues || !_frame) {
 							_frame?.close()
 							_frame = new VideoFrame(_source.element, {timestamp: performance.now() * 1000})
@@ -264,28 +264,75 @@
 			}
 			return {init} 
 		})()	
-		// methods
-		const zoom = () => { 
-			// max zoom 3x3 x2 to inspect kpn result?
-		}
-		const move = () => {
-			// target viewbox : move image position
-		}
-		const wipe = (event) => { // update allocations to _rendertarget mutation?
+		// methods // update allocations to _rendertarget mutation?
+		const zoom = (event) => {
 			let rect = _viewbox.getBoundingClientRect()
 			let scale = Math.min(rect.width / _source.width, rect.height / _source.height)
+			let prev = _metadata[7]
+			let zoom = event.deltaY < 0 ? 1.1 : 0.9
+			_metadata[7] = Math.min(10, Math.max(0.25, _metadata[7] * zoom))
+			let renderWidth = _source.width * scale * _metadata[7]
+			let renderHeight = _source.height * scale * _metadata[7]
+			let ratio = 1 - prev / _metadata[7]
+			_metadata[4] += ((event.clientX - rect.left - rect.width / 2) / (renderWidth * prev / _metadata[7]) + _metadata[4]) * ratio
+			_metadata[5] += ((event.clientY - rect.top - rect.height / 2) / (renderHeight * prev / _metadata[7]) + _metadata[5]) * ratio
+			let xMax = Math.abs(renderWidth - rect.width) / (2 * renderWidth)
+			let yMax = Math.abs(renderHeight - rect.height) / (2 * renderHeight)
+			_metadata[4] = Math.min(xMax, Math.max(-xMax, _metadata[4]))
+			_metadata[5] = Math.min(yMax, Math.max(-yMax, _metadata[5]))
+			if(_metadata[6] !== -1) {
+				let offsetX = (rect.width - renderWidth) / 2 - (_metadata[4] * renderWidth)
+				let sliderX = _viewbox.querySelector('.comparison').offsetLeft
+				_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
+			}
+			runtime.webworker.draw()
+		}
+		const pan = (event) => {
+			if((event.movementX !== 0) || (event.movementY !== 0)) {
+				let rect = _viewbox.getBoundingClientRect()
+				let scale = Math.min(rect.width / _source.width, rect.height / _source.height) * _metadata[7]
+				let renderWidth = _source.width * scale
+				let renderHeight = _source.height * scale
+				let dpi = window.devicePixelRatio
+				let xMax
+				let yMax
+				if(false) {// ZOOMED
+					xMax = Math.max(0, (renderWidth - rect.width) / (2 * renderWidth))
+					yMax = Math.max(0, (renderHeight - rect.height) / (2 * renderHeight))}
+				else {// LETTERBOX
+					xMax = Math.abs(renderWidth - rect.width) / (2 * renderWidth)
+					yMax = Math.abs(renderHeight - rect.height) / (2  * renderHeight)}
+				_metadata[4] = Math.min(xMax, Math.max(-xMax, _metadata[4] - (event.movementX / dpi) / renderWidth))
+				_metadata[5] = Math.min(yMax, Math.max(-yMax, _metadata[5] - (event.movementY / dpi) / renderHeight))
+				if(_metadata[6] !== -1) {
+					let offset = _viewbox.querySelector('.comparison').offsetLeft
+					_metadata[6] = Math.min(1, Math.max(0, (offset - ((rect.width - renderWidth) / 2 - _metadata[4] * renderWidth)) / renderWidth))
+				}
+				runtime.webworker.draw()
+			}	
+		}
+		const wipe = (event) => { 
+			let rect = _viewbox.getBoundingClientRect()
+			let scale = Math.min(rect.width / _source.width, rect.height / _source.height) * _metadata[7]
 			let renderWidth = _source.width * scale
-			let offsetX = (rect.width - renderWidth) / 2
-			let uvx = Math.min(1, Math.max(0, (event.clientX - rect.left - offsetX) / renderWidth))
-			_metadata[6] = uvx
-			_viewbox.querySelector('.comparison').style.left = `${offsetX + uvx * renderWidth}px`
+			let offsetX = (rect.width - renderWidth) / 2 - (_metadata[4] * renderWidth)
+			let sliderX = Math.min(rect.width, Math.max(0, event.clientX - rect.left))
+			_viewbox.querySelector('.comparison').style.left = `${sliderX}px`
+			_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
 			runtime.webworker.draw()			
 		}
-		const render = () => { // consider namespace reconstruct
+		const reconstruct = () => {
 			if(_metadata) {
-				if(_metadata[6] === -1) {
-					_metadata[6] = 0.5
-					document.querySelector('.comparison').style.display = 'flex'
+				if (_metadata[6] === -1) {
+					let rect = _viewbox.getBoundingClientRect()
+					let scale = Math.min(rect.width / _source.width, rect.height / _source.height) * _metadata[7]
+					let renderWidth = _source.width * scale
+					let offsetX = (rect.width - renderWidth) / 2 - (_metadata[4] * renderWidth)
+					let sliderX = rect.width / 2
+					let comparison = _viewbox.querySelector('.comparison')
+					comparison.style.display = 'flex'
+					comparison.style.left = `${sliderX}px`
+					_metadata[6] = Math.min(1, Math.max(0, (sliderX - offsetX) / renderWidth))
 				}
 				runtime.webworker.draw() // consider pipeline[_runtime].draw
 			}
@@ -297,20 +344,28 @@
 			// pointer mapping // TODO: may wrap in module
 			_viewbox.addEventListener('mousedown', (event) => {
 				if (event.button === 0) {
-					if(event.target === _rendertarget) {event.target.style.cursor = 'move'}
+					if(event.target === _rendertarget) {
+						event.target.style.cursor = 'move'
+						_viewbox.addEventListener('mousemove', pan)
+					}
 					if(event.target.closest('.slider, .comparison, .handler')) {
 						_viewbox.addEventListener('mousemove', wipe)
 					}
 				}
 			})
 			_viewbox.addEventListener('mouseup', (event) => {
+				_viewbox.removeEventListener('mousemove', pan)
 				_viewbox.removeEventListener('mousemove', wipe)
 				if(event.button == 0 && event.target === _rendertarget) {event.target.style.cursor = 'default'}
+			})
+			_viewbox.addEventListener('mouseleave', () => {
+					_viewbox.removeEventListener('mousemove', pan)
+					_rendertarget.style.cursor = 'default'
 			})
 			_viewbox.addEventListener('wheel', (event) => {
 				if(event.target === _rendertarget) {
 					event.preventDefault()
-					console.log('pointer zoom => callback(canvas update) pointer default')
+					zoom(event)
 				}
 			})
 			function loadhandler(context) {
@@ -344,7 +399,7 @@
 			}
 			return loadhandler
 		})()
-		return {init, render, runtime, profiler, settings, stats}
+		return {init, reconstruct, runtime, profiler, settings, stats}
 	})()
 	const demo = (function() {
 		let _type = 'frame' // placeholder
@@ -373,7 +428,7 @@
 				source.src = URL.createObjectURL(context.files[0])
 			}
 		}
-		const exec = () => {viewbox.render()}
+		const exec = () => {viewbox.reconstruct()}
 		return {source, exec}
 	})()
 	document.querySelector('.configuration input').onchange = (event) => demo.source.init(event.target)	
