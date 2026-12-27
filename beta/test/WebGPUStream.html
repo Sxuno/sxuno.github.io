@@ -331,8 +331,47 @@
 			return {load, rVFC, rAF}
 		})()
 		const profiler = (function() {
-			let _profiler = document.querySelector('.profiler')
-			let _settings = document.querySelector('.settings input')
+			let _profiler
+			let _settings
+			// modules	
+			const worker = (function() { // non functional yet! depends on stats scope update
+				const workerFN = () => {
+					const CMD = {INIT: 0,UPDATE: 1}
+					let isdirty = null
+					let ctx = null
+					let buffer = null // buffer[0] as offset
+					self.onmessage = (msg) => {
+						switch(msg.data.type){
+							case CMD.UPDATE:
+								ctx.beginPath()
+								ctx.moveTo(0, buffer[buffer[0]])
+								let offset = buffer[0] 
+								let length = buffer.length+offset
+								let cursor
+								for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
+									cursor = (i < buffer.length) ? i : i - buffer.length-1
+									ctx.lineTo(cursor, buffer[cursor])
+								}
+								ctx.stroke()
+								break
+							case CMD.INIT:
+								ctx = msg.data.canvas.getContext('2d')
+								buffer = msg.data.buffer
+								break
+						}
+					}
+				}
+				const code = `(${workerFN.toString()})()`
+				const blob = new Blob([code], {type: 'application/javascript'})
+				const init = (function() {
+					// let worker = new Worker(URL.createObjectURL(blob))
+					// let offscreen = rendertarget.transferControlToOffscreen()
+					// worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
+					async function loadhandler() {console.info('worker loadhandler')}
+					return loadhandler
+				})()
+			})()
+			// method 
 			function display() {
 				if ((_profiler.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_profiler.style.display && _settings.checked)) {_profiler.style.display = 'flex'}
 				else {
@@ -340,10 +379,14 @@
 					_settings.checked = false
 				}
 			}
-			document.querySelector('.profiler button').onclick = (event) => display()
+			// init
 			const init = (function(){
+				_profiler = document.querySelector('.profiler')
+				_settings = document.querySelector('.settings input')
+				document.querySelector('.profiler button').onclick = (event) => display()
 				async function loadhandler() {
 					console.log('profiler loadhandler')
+					// worker.init()
 				}
 				return loadhandler
 			})()
