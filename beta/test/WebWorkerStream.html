@@ -9,8 +9,8 @@
 		button {border-radius: 5px;padding-left: 5px; padding-right: 5px;}
 		.configuration input:last-child{direction: rtl;position: absolute; right: 5px; display: none;}
 		.viewbox {position:relative; width: var(--aspect-width); height: round(down, var(--aspect-width) * 0.5625, 1px); margin: auto;}
-		.stats {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5);display: none;flex-direction: column;}
-		.stats button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
+		.profiler {width: 200px; height: 100px; position: absolute; bottom: 5px; left: 5px; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5);display: none;flex-direction: column;}
+		.profiler button {border: unset; padding: 0px 1px 1px 1px;position: absolute; top: 2px; right: 2px;border-radius: unset;}
 		.settings {position: absolute; bottom: 5px; right: 5px;}
 		.settings > button {position: relative; z-index: 2; width: 20px;height: 20px; background-image: url('./../../media/icon/settings.svg');border: unset; background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 100%; background-color: rgb(from var(--bg-color-alpha) r g b / 0.5)}
 		.settings > button:hover {border: unset;background-color: var(--bg-color-hover);}
@@ -46,13 +46,13 @@
 				</button>
 			</li>
 			<li>
-				stats
+				profiler
 				<input type = 'checkbox' checked />
 			</li>
 		</menu>
 		<button></button>
 	</div>
-	<div class = 'stats'>
+	<div class = 'profiler'>
 		<div class = 'input' ></div>
 		<div class = 'renderer'></div>
 		<div class = 'output'></div>
@@ -89,7 +89,7 @@
 		let _context // curent : canvas context
 		let _source
 		let _viewbox
-		let _metadata // current : shader && render conditions
+		let _metadata // current : shader && render conditions // make to object metadata.transform && metadata.stats
 		let _frame
 		// modules
 		const runtime = (function() {
@@ -159,11 +159,11 @@
 			function init(context) {
 				// context based entries :: stream = weights switch static / dynamic || as model configuration
 			}
-			function display() { // replace with viewbox.element.stats.display ?
+			function display() {
 				if (_menu.style.display.charCodeAt(0) === 0x6E || !_menu.style.display) {_menu.style.display = 'flex'}
 				else {_menu.style.display = 'none'}
 			}
-			_menu.querySelector('input').onchange = (event) => {viewbox.stats.display()}
+			_menu.querySelector('input').onchange = (event) => {viewbox.profiler.display()}
 			document.querySelector('.settings > button').onclick = (event) => display()
 			return {display}
 		})()	
@@ -181,15 +181,6 @@
 			let _rAFcpuframetime
 			let _rAFcpufps
 
-			let _stats = document.querySelector('.stats')
-			let _settings = document.querySelector('.settings input')
-			function display() { // replace with viewbox.profiler.display !
-				if ((_stats.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_stats.style.display && _settings.checked)) {_stats.style.display = 'flex'}
-				else {
-					_stats.style.display = 'none'
-					_settings.checked = false
-				}
-			}
 			const load = {
 				get delta() {return _delta},
 				set delta(value) {_delta = value},
@@ -226,10 +217,19 @@
 				get fps() {return _rVFCcpufps}, 
 				set fps(value) {_rVFCcpufps = value},
 			}
-			document.querySelector('.stats button').onclick = (event) => display() 
-			return {display, load, rVFC, rAF}
+			return {load, rVFC, rAF}
 		})()
 		const profiler = (function(){ // concept
+			let _profiler = document.querySelector('.profiler')
+			let _settings = document.querySelector('.settings input')
+			function display() {
+				if ((_profiler.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_profiler.style.display && _settings.checked)) {_profiler.style.display = 'flex'}
+				else {
+					_profiler.style.display = 'none'
+					_settings.checked = false
+				}
+			}
+			document.querySelector('.profiler button').onclick = (event) => display() 
 			const workerFN = () => {
 				const CMD = {INIT: 0,UPDATE: 1}
 				let isdirty = null
@@ -264,7 +264,7 @@
 				let offscreen = rendertarget.transferControlToOffscreen()
 				worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
 			}
-			return {init}
+			return {init, display}
 		})()
 		// methods // update allocations to _rendertarget mutation?
 		const zoom = (event) => { // needs raf isbusy gate fires to frequently
@@ -374,7 +374,7 @@
 				_viewbox.querySelector('.comparison').style.left = `${_viewbox.clientWidth / 2}`
 				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
 					_viewbox.append(_rendertarget)
-					stats.display()
+					profiler.display()
 					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
 					_rendertarget.width = _size
 					_rendertarget.height = _size * (9/16)
