@@ -88,7 +88,8 @@
 		let _context // curent : canvas context
 		let _source
 		let _viewbox
-		let _metadata // current : shader && render conditions // make to object metadata.transform && metadata.stats
+		let _metadata // current : render transform
+		let _stats // current : profiler stats
 		let _frame
 		// modules
 		const runtime = (function() {
@@ -283,57 +284,30 @@
 			document.querySelector('.settings > button').onclick = (event) => display()
 			return {display}
 		})()
-		const stats = (function() {
-			// placeholder for arraybuffer
-			let _delta
-			let _media
-			let _weights
-			let _rVFCcpudelta
-			let _rVFCcpuframedelta
-			let _rVFCcpuframetime
-			let _rVFCcpufps
-			let _rAFcpudelta
-			let _rAFcpuframedelta
-			let _rAFcpuframetime
-			let _rAFcpufps
-
-			const load = {
-				get delta() {return _delta},
-				set delta(value) {_delta = value},
-				get source() {return _media},
-				set source(value) {_media = value},
-				get weights() {return _weights},
-				set weights(value) {_weights = value}
+		const stats = (function() { // concept : use _stats.descriptor && _stats.data ? to get text in profiler?
+			let _descriptor = {
+				load: { delta: null, source: null, weights: null },
+				rAF: { cpu: { delta: null, framedelta: null, frametime: null }, gpu: {}, fps: null },
+				rVFC: { cpu: { delta: null, framedelta: null, frametime: null }, gpu: {}, fps: null },
 			}
-			const rAF = {
-				cpu : {
-					get delta() {return _rAFcpudelta},
-					set delta(value) {_rAFcpudelta = value},
-					get framedelta() {return _rAFcpuframedelta},
-					set framedelta(value) {_rAFcpuframedelta = value},
-					get frametime() {return _rAFcpuframetime},
-					set frametime(value) {_rAFcpuframetime = value},	
-				},
-				gpu : { // placeholder
-				},
-				get fps() {return _rAFcpufps},
-				set fps(value) {_rAFcpufps = value},
+			let entries = (obj) => Object.values(obj).reduce((sum, value) => sum + (value === null ? 1 : entries(value)), 0)
+			_stats = new Float32Array(entries(_descriptor)).fill(-1)
+			let cursor = 0
+			function stats(descriptor, target = {}) {
+				for (let [key, entry] of Object.entries(descriptor)) {
+					if (entry === null) {
+						let index = cursor++
+						Object.defineProperty(target, key, {
+							get() {return _stats[index]},
+							set(value) {_stats[index] = value},
+						})
+					} else {
+						target[key] = stats(entry, {})
+					}
+				}
+				return target
 			}
-			const rVFC = {
-				cpu : {
-					get delta() {return _rVFCcpudelta},
-					set delta(value) {_rVFCcpudelta = value},
-					get framedelta() {return _rVFCcpuframedelta},
-					set framedelta(value) {_rVFCcpuframedelta = value},
-					get frametime() {return _rVFCcpuframetime},
-					set frametime(value) {_rVFCcpuframetime = value},
-				},
-				gpu : { // placeholder
-				},
-				get fps() {return _rVFCcpufps}, 
-				set fps(value) {_rVFCcpufps = value},
-			}
-			return {load, rVFC, rAF}
+			return stats(_descriptor)
 		})()
 		const profiler = (function(){ // concept
 			let _profiler = document.querySelector('.profiler')
