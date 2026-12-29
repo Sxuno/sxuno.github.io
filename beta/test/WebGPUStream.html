@@ -308,40 +308,33 @@
 		const profiler = (function() {
 			let _profiler
 			let _settings
+			let _ringbuffer
 			// modules	
-			const worker = (function() { // non functional yet! depends on stats scope update
+			const worker = (function() { // non functional debug only
+				// note: shared array buffer needs an coi service worker || headers
+				// todo: move to init use namespace worker as workerobject
 				const workerFN = () => {
-					const CMD = {INIT: 0,UPDATE: 1}
-					let isdirty = null
-					let ctx = null
-					let buffer = null // buffer[0] as offset
-					self.onmessage = (msg) => {
-						switch(msg.data.type){
-							case CMD.UPDATE:
-								ctx.beginPath()
-								ctx.moveTo(0, buffer[buffer[0]])
-								let offset = buffer[0] 
-								let length = buffer.length+offset
-								let cursor
-								for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
-									cursor = (i < buffer.length) ? i : i - buffer.length-1
-									ctx.lineTo(cursor, buffer[cursor])
-								}
-								ctx.stroke()
-								break
-							case CMD.INIT:
-								ctx = msg.data.canvas.getContext('2d')
-								buffer = msg.data.buffer
-								break
-						}
+					self.onmessage = (event) => {
+						console.info('profiler worker')
+						console.log({
+							data: event.data,
+							origin: event.origin,
+							ports: event.ports,
+							source: event.source,
+							isTrusted : event.isTrusted,
+							timeStamp: event.timeStamp
+						})
+						self.postMessage({type: 'done'})
 					}
 				}
-				const code = `(${workerFN.toString()})()`
-				const blob = new Blob([code], {type: 'application/javascript'})
+				const blob = new Blob([`(${workerFN.toString()})()`], {type: 'application/javascript'})
 				const init = (function() {
-					// let worker = new Worker(URL.createObjectURL(blob))
-					// let offscreen = rendertarget.transferControlToOffscreen()
-					// worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
+					_ringbuffer = new Array([1, 0, 0])
+					_ringbuffer[1] = new Float32Array(10).fill(0)
+					let sharedView = _ringbuffer[_ringbuffer[0]]
+					let worker = new Worker(URL.createObjectURL(blob))
+					worker.onmessage = (event) => {console.log(event)}
+					worker.postMessage({type: 0, canvas: 'test', buffer: sharedView})
 					async function loadhandler() {console.info('worker loadhandler')}
 					return loadhandler
 				})()
@@ -359,9 +352,10 @@
 				_profiler = document.querySelector('.profiler')
 				_settings = document.querySelector('.settings input')
 				document.querySelector('.profiler button').onclick = (event) => display()
+				// init worker here
 				async function loadhandler() {
 					console.info('profiler loadhandler')
-					// worker.init()
+					// worker.init() // as reset view? 
 				}
 				return loadhandler
 			})()
