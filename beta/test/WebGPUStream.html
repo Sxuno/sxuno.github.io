@@ -53,8 +53,6 @@
 		<button></button>
 	</div>
 	<div class = 'profiler'>
-		<div class = 'input' ></div>
-		<div class = 'renderer'></div>
 		<button>[x]</button>
 	</div>
 </section>
@@ -313,20 +311,23 @@
 				// note: shared array buffer needs an coi service worker || headers
 				// todo: move to init use namespace worker as workerobject
 				const workerFN = () => {
-					let context
+					let ctx
 					let intervall
 					self.onmessage = (event) => {
-						// change to switch
-						if(event.data.type === 0) { // cases : init
+						if(event.data.type === 0) { // case : init
 							console.info('profiler worker init')
-							if (!context) {
-								context = event.data.canvas.getContext('2d')
-								// reset history
+							if (!ctx) {
+								ctx = event.data.canvas.getContext('2d')	
 							}
-							intervall = event.data.intervall * 10
+							intervall = event.data.intervall
 						}
-						if(event.data.type === 1) { // cases : drawcallback
-							console.log('dostuff')
+						if(event.data.type === 1) { // case : drawcallback
+							if(event.data.buffer && (event.data.buffer[6] !== -1)) {
+								ctx.clearRect(0, 0, 200, 100)
+								ctx.font = '12px arial'
+								ctx.fillStyle = 'white'
+								ctx.fillText(`FPS: ${Math.round(event.data.buffer[6])}`, 10, 20)
+							}
 							setTimeout(() => {
 								self.postMessage({type : 1})
 							}, intervall)
@@ -336,6 +337,9 @@
 				const blob = new Blob([`(${workerFN.toString()})()`], {type: 'application/javascript'})
 				const init = (function() {
 					let canvas = document.createElement('canvas')
+					canvas.width = 200
+					canvas.height = 100
+					document.querySelector('.profiler').prepend(canvas) // placeholder use _profiler
 					let offscreen = canvas.transferControlToOffscreen()
 					let sharedView = _stats.data
 					let worker = new Worker(URL.createObjectURL(blob))
@@ -344,7 +348,7 @@
 						worker.postMessage({type: 1, buffer: sharedView})
 					}
 					worker.postMessage({type: 0, intervall: 100, canvas: offscreen, buffer: sharedView},[offscreen])
-					worker.postMessage({type: 1})
+					worker.postMessage({type: 1}) // .move to loadhandler .call at viewbox init || .call at display toggle?
 					async function loadhandler() {console.info('worker loadhandler')}
 					return loadhandler
 				})()

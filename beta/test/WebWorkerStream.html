@@ -53,9 +53,6 @@
 		<button></button>
 	</div>
 	<div class = 'profiler'>
-		<div class = 'input' ></div>
-		<div class = 'renderer'></div>
-		<div class = 'output'></div>
 		<button>[x]</button>
 	</div>	
 </section>
@@ -194,9 +191,57 @@
 			}
 			return stats(_stats.descriptor)
 		})()
-		const profiler = (function(){ // concept
-			let _profiler = document.querySelector('.profiler')
-			let _settings = document.querySelector('.settings input')
+		const profiler = (function() {
+			let _profiler
+			let _settings
+			// modules	
+			const worker = (function() { // non functional debug only
+				// note: shared array buffer needs an coi service worker || headers
+				// todo: move to init use namespace worker as workerobject
+				const workerFN = () => {
+					let ctx
+					let intervall
+					self.onmessage = (event) => {
+						if(event.data.type === 0) { // case : init
+							console.info('profiler worker init')
+							if (!ctx) {
+								ctx = event.data.canvas.getContext('2d')	
+							}
+							intervall = event.data.intervall
+						}
+						if(event.data.type === 1) { // case : drawcallback
+							if(event.data.buffer && (event.data.buffer[6] !== -1)) {
+								ctx.clearRect(0, 0, 200, 100)
+								ctx.font = '12px arial'
+								ctx.fillStyle = 'white'
+								ctx.fillText(`FPS: ${Math.round(event.data.buffer[6])}`, 10, 20)
+							}
+							setTimeout(() => {
+								self.postMessage({type : 1})
+							}, intervall)
+						}
+					}
+				}
+				const blob = new Blob([`(${workerFN.toString()})()`], {type: 'application/javascript'})
+				const init = (function() {
+					let canvas = document.createElement('canvas')
+					canvas.width = 200
+					canvas.height = 100
+					document.querySelector('.profiler').prepend(canvas) // placeholder use _profiler
+					let offscreen = canvas.transferControlToOffscreen()
+					let sharedView = _stats.data
+					let worker = new Worker(URL.createObjectURL(blob))
+					worker.onmessage = (event) => {
+						sharedView = _stats.data
+						worker.postMessage({type: 1, buffer: sharedView})
+					}
+					worker.postMessage({type: 0, intervall: 100, canvas: offscreen, buffer: sharedView},[offscreen])
+					worker.postMessage({type: 1}) // .move to loadhandler .call at viewbox init || .call at display toggle?
+					async function loadhandler() {console.info('worker loadhandler')}
+					return loadhandler
+				})()
+			})()
+			// method 
 			function display() {
 				if ((_profiler.style.display.charCodeAt(0) === 0x6E && _settings.checked) || (!_profiler.style.display && _settings.checked)) {_profiler.style.display = 'flex'}
 				else {
@@ -204,41 +249,18 @@
 					_settings.checked = false
 				}
 			}
-			document.querySelector('.profiler button').onclick = (event) => display() 
-			const workerFN = () => {
-				const CMD = {INIT: 0,UPDATE: 1}
-				let isdirty = null
-				let ctx = null
-				let buffer = null // buffer[0] as offset
-				self.onmessage = (msg) => {
-					switch(msg.data.type){
-						case CMD.UPDATE:
-							ctx.beginPath()
-							ctx.moveTo(0, buffer[buffer[0]])
-							let offset = buffer[0] 
-							let length = buffer.length+offset
-							let cursor
-							for(let i = 1; i < buffer.length; i++){ // TODO: ringbuffer logic
-								cursor = (i < buffer.length) ? i : i - buffer.length-1
-								ctx.lineTo(cursor, buffer[cursor])
-							}
-							ctx.stroke()
-							break
-						case CMD.INIT:
-							ctx = msg.data.canvas.getContext('2d')
-							buffer = msg.data.buffer
-							break
-					}
-				}
-			}
-			const code = `(${workerFN.toString()})()`
-			const blob = new Blob([code], {type: 'application/javascript'})
 			// init
-			const init = function(rendertarget) { // Not working yet should throw error buffer[0] is undefined
-				let worker = new Worker(URL.createObjectURL(blob))
-				let offscreen = rendertarget.transferControlToOffscreen()
-				worker.postMessage({type: 0, canvas: offscreen, buffer: 'new sharedArraybuffer'}, [offscreen])
-			}
+			const init = (function(){
+				_profiler = document.querySelector('.profiler')
+				_settings = document.querySelector('.settings input')
+				document.querySelector('.profiler button').onclick = (event) => display()
+				// init worker here
+				async function loadhandler() {
+					console.info('profiler loadhandler')
+					// as reset view? 
+				}
+				return loadhandler
+			})()
 			return {init, display}
 		})()
 		// methods // update allocations to _rendertarget mutation?
