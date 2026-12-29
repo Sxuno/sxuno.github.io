@@ -284,22 +284,23 @@
 			document.querySelector('.settings > button').onclick = (event) => display()
 			return {display}
 		})()
-		const stats = (function() { // concept : use _stats.descriptor && _stats.data ? to get text in profiler?
-			let _descriptor = {
+		const stats = (function() {
+			_stats = new Object()
+			_stats.descriptor = {
 				load: { delta: null, source: null, weights: null },
 				rAF: { cpu: { delta: null, framedelta: null, frametime: null }, gpu: {}, fps: null },
 				rVFC: { cpu: { delta: null, framedelta: null, frametime: null }, gpu: {}, fps: null },
 			}
 			let entries = (obj) => Object.values(obj).reduce((sum, value) => sum + (value === null ? 1 : entries(value)), 0)
-			_stats = new Float32Array(entries(_descriptor)).fill(-1)
+			_stats.data = new Float32Array(entries(_stats.descriptor)).fill(-1)
 			let cursor = 0
 			function stats(descriptor, target = {}) {
 				for (let [key, entry] of Object.entries(descriptor)) {
 					if (entry === null) {
 						let index = cursor++
 						Object.defineProperty(target, key, {
-							get() {return _stats[index]},
-							set(value) {_stats[index] = value},
+							get() {return _stats.data[index]},
+							set(value) {_stats.data[index] = value},
 						})
 					} else {
 						target[key] = stats(entry, {})
@@ -307,7 +308,7 @@
 				}
 				return target
 			}
-			return stats(_descriptor)
+			return stats(_stats.descriptor)
 		})()
 		const profiler = (function(){ // concept
 			let _profiler = document.querySelector('.profiler')
