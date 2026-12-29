@@ -308,33 +308,43 @@
 		const profiler = (function() {
 			let _profiler
 			let _settings
-			let _ringbuffer
 			// modules	
 			const worker = (function() { // non functional debug only
 				// note: shared array buffer needs an coi service worker || headers
 				// todo: move to init use namespace worker as workerobject
 				const workerFN = () => {
+					let context
+					let intervall
 					self.onmessage = (event) => {
-						console.info('profiler worker')
-						console.log({
-							data: event.data,
-							origin: event.origin,
-							ports: event.ports,
-							source: event.source,
-							isTrusted : event.isTrusted,
-							timeStamp: event.timeStamp
-						})
-						self.postMessage({type: 'done'})
+						// change to switch
+						if(event.data.type === 0) { // cases : init
+							console.info('profiler worker init')
+							if (!context) {
+								context = event.data.canvas.getContext('2d')
+								// reset history
+							}
+							intervall = event.data.intervall * 10
+						}
+						if(event.data.type === 1) { // cases : drawcallback
+							console.log('dostuff')
+							setTimeout(() => {
+								self.postMessage({type : 1})
+							}, intervall)
+						}
 					}
 				}
 				const blob = new Blob([`(${workerFN.toString()})()`], {type: 'application/javascript'})
 				const init = (function() {
-					_ringbuffer = new Array([1, 0, 0])
-					_ringbuffer[1] = new Float32Array(10).fill(0)
-					let sharedView = _ringbuffer[_ringbuffer[0]]
+					let canvas = document.createElement('canvas')
+					let offscreen = canvas.transferControlToOffscreen()
+					let sharedView = _stats.data
 					let worker = new Worker(URL.createObjectURL(blob))
-					worker.onmessage = (event) => {console.log(event)}
-					worker.postMessage({type: 0, canvas: 'test', buffer: sharedView})
+					worker.onmessage = (event) => {
+						sharedView = _stats.data
+						worker.postMessage({type: 1, buffer: sharedView})
+					}
+					worker.postMessage({type: 0, intervall: 100, canvas: offscreen, buffer: sharedView},[offscreen])
+					worker.postMessage({type: 1})
 					async function loadhandler() {console.info('worker loadhandler')}
 					return loadhandler
 				})()
@@ -355,7 +365,7 @@
 				// init worker here
 				async function loadhandler() {
 					console.info('profiler loadhandler')
-					// worker.init() // as reset view? 
+					// as reset view? 
 				}
 				return loadhandler
 			})()
