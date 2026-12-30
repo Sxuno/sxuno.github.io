@@ -133,16 +133,7 @@
 <script>
     // STREAM WEBGUP
 	let sfr
-	if (window.location.protocol === 'file:') {
-		let input = document.querySelector('.configuration input:last-child')
-		input.style.display = 'flex'
-		input.onchange = async() => {
-			let buffer = await input.files[0].arrayBuffer()
-			let bytes = new Uint8Array(buffer)
-			sfr = new ONNXWeightBuffer
-			sfr.src = bytes
-		}
-	} else {
+	if (window.location.protocol !== 'file:') {
 		(async function() {
 			let response = await fetch('./../../project/spatial-frame-reconstruction/download/sfr-model.onnx')
 			let buffer = await response.arrayBuffer()
@@ -179,7 +170,8 @@
 					_isdirty = 1
 					viewbox.stats.rVFC.cpu.frametime = performance.now() - viewbox.stats.rVFC.cpu.delta
 					// _rafID = requestAnimationFrame(draw)
-					_source.element.requestVideoFrameCallback(callback)
+					if (_source.continues) {_source.element.requestVideoFrameCallback(callback)}
+					
 				}
 				const draw = async () => { // TODO: .separate pipeline init .add schedule logic for createImageBitmap
 					if(_isdirty || (_source.continues === 0)) {
@@ -591,7 +583,6 @@
 				const select = async(context) => {
 					let source = _input.querySelector('.source')
 					for(let s = 0; s < source.children.length; s++) {
-						console.log(source.children[s])
 						source.children[s].style.display = 'none' // TODO: replace style with adoptedStyleSheet rule
 						if(source.children[s].classList[0] === context.target.value) {
 							source.children[s].style.display = 'flex' // TODO: replace style with adoptedStyleSheet rule
@@ -601,7 +592,7 @@
 				const init = (function() {
 					let env = new Object
 					env.file = Boolean(window.File && window.FileReader && window.Blob)
-					env.camera = Boolean(navigator.gpu && navigator.mediaDevices?.getUserMedia)
+					// env.camera = Boolean(navigator.gpu && navigator.mediaDevices?.getUserMedia)
 					env.display = Boolean(navigator.gpu && navigator.mediaDevices?.getDisplayMedia)
 					for(let [key, value] of Object.entries(env)) {
 						if(value) {
@@ -631,43 +622,77 @@
 			const init = (function() {
 				_input = document.querySelector('.input')
 				_input.querySelector('.type select').onchange = (event) => type.select(event)
-				
+				let inputhandler = _input.querySelectorAll('.source :is(select, button)')
+				for(let i = 0; i < inputhandler.length; i++){
+					if(inputhandler[i].tagName === 'SELECT'){
+						inputhandler[i].onchange = (event) => demo.source.init(event) // change to input.source.select? or init loadhandler?
+					}
+					if(inputhandler[i].tagName === 'BUTTON'){
+						if(inputhandler[i].dataset.handler === 'input') {
+							inputhandler[i].onclick = () => {
+								let input = inputhandler[i].parentElement.querySelector('input')
+								input.onchange = (event) => demo.source.init(event) // change to input.source.select? or init loadhandler?
+								input.click()
+							}
+						}
+						if(inputhandler[i].dataset.handler === 'display') {
+							inputhandler[i].onclick = (event) => demo.source.init(event)
+						}
+					}
+				}
 				function loadhandler(){}
 				return loadhandler
 			})()
 		})()		
 		const source = {
 			init : async (context) => {
-				let element = document.createElement('video')
-				let stream = element instanceof HTMLVideoElement ? 1 : 0 // test only use _type instead
+				let element = (context.target.dataset.handler === 'file') ? new Image() : document.createElement('video')
+				let stream = element instanceof HTMLVideoElement ? 1 : 0
+
+				let mediastream
 				let source = {
 					get element() {return element},
-					get width() {return element.videoWidth},
-					get height() {return element.videoHeight},
+					get width() {return element.videoWidth || element.naturalWidth},
+					get height() {return element.videoHeight || element.naturalHeight},
 					get continues() {return (stream && !element.paused && !element.ended) ? 1 : 0},
 					set src(value) {
-						element.srcObject = value
-						element.muted = true
-						element.playsInline = true
-						element.play()
+						if(stream) {
+							element.srcObject = value
+							element.muted = true
+							element.playsInline = true
+							element.play()
+						} else {
+							element.src = value
+						}
 					},
-					get src() {return element.srcObject},
+					get src() {return stream ? element.srcObject : element.src},
 				}
 				const ready = () => {
+					if(!stream) {URL.revokeObjectURL(element.src)}
 					viewbox.stats.load.source = performance.now() - viewbox.stats.load.delta
 					viewbox.init(source)
 				}
-				let mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
-				mediastream.getVideoTracks()[0].addEventListener('ended', () => viewbox.runtime[_runtime].stop()) // name one of it pipeline? or call it with config.runtime?
-				element.onloadeddata = ready
-				viewbox.stats.load.delta = performance.now()
-				source.src = mediastream
+				if(stream) {
+					mediastream = await navigator.mediaDevices.getDisplayMedia({video: {frameRate: {ideal: 60, max: 60}}, audio: false})
+					mediastream.getVideoTracks()[0].addEventListener('ended', () => viewbox.runtime[_runtime].stop()) // name one of it pipeline? or call it with config.runtime?
+					element.onloadeddata = ready
+					viewbox.stats.load.delta = performance.now()
+					source.src = mediastream
+				} else {
+					if(mediastream) {
+						mediastream.getTracks().forEach(track => track.stop())
+						mediastream = null
+					}
+					element.onload = ready
+					viewbox.stats.load.delta = performance.now()
+					source.src = URL.createObjectURL(context.target.files[0])
+				}
 			}
 		}
 		const exec = () => {viewbox.reconstruct()}
 		return {exec, source}
 	})()
-	document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)
+	// document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
 	</body>
