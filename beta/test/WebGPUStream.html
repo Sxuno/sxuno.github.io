@@ -583,8 +583,59 @@
 		})()
 		return {init, reconstruct, runtime, profiler, settings, stats}
 	})()
+	let _runtime = 'webgpu' // placeholder
 	const demo = (function() {
-		let _runtime = 'webgpu' // placeholder
+		const input = (function() {
+			let _input
+			const type = (function() {
+				const select = async(context) => {
+					let source = _input.querySelector('.source')
+					for(let s = 0; s < source.children.length; s++) {
+						console.log(source.children[s])
+						source.children[s].style.display = 'none' // TODO: replace style with adoptedStyleSheet rule
+						if(source.children[s].classList[0] === context.target.value) {
+							source.children[s].style.display = 'flex' // TODO: replace style with adoptedStyleSheet rule
+						}
+					}					
+				}
+				const init = (function() {
+					let env = new Object
+					env.file = Boolean(window.File && window.FileReader && window.Blob)
+					env.camera = Boolean(navigator.gpu && navigator.mediaDevices?.getUserMedia)
+					env.display = Boolean(navigator.gpu && navigator.mediaDevices?.getDisplayMedia)
+					for(let [key, value] of Object.entries(env)) {
+						if(value) {
+							let option
+							option = document.createElement('option')
+							option.textContent = key
+							if(key === 'file') {option.selected = true}
+							document.querySelector('.input .type select').appendChild(option)
+						}
+					}
+				})()
+				return {select}
+			})()
+			const source = (function() {
+				const init = (function() {
+					let source = document.querySelector('.input .source')
+					let type = document.querySelector('.input .type select')
+					for(let s = 0; s < source.children.length; s++) {
+						if(source.children[s].classList[0] !== type.value) {
+							source.children[s].style.display = 'none'
+						} else {
+							source.children[s].style.display = 'flex'
+						}
+					}
+				})()
+			})()
+			const init = (function() {
+				_input = document.querySelector('.input')
+				_input.querySelector('.type select').onchange = (event) => type.select(event)
+				
+				function loadhandler(){}
+				return loadhandler
+			})()
+		})()		
 		const source = {
 			init : async (context) => {
 				let element = document.createElement('video')
