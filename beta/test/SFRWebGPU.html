@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang = 'en'>
 	<head>
-		<title>SFR WebGPU STREAM</title>
+		<title>SFR WebGPU</title>
 
 		<meta name = 'author' content = 'Stefan Wienold'>
 		<meta name = 'language' content = 'en'>
@@ -30,6 +30,19 @@
 				.slider {position: absolute; width: 2px; height: 100%; background-color: var(--color-default);left: 1px;}
 			.configuration section > div {margin-top: 5px}
 			.configuration > h3 {margin-bottom: 5px;}
+				/* model */
+				.model div {display: flex;}
+				.resolutionscale div {position: relative;}
+				.resolutionscale input {text-align: right; padding-right: 34px;}
+				.resolutionscale label {pointer-events: none; font-size: small; position: absolute; right: 22px; top: 50%; transform: translateY(-50%);}
+				.resolutionscale:has(input:disabled) label {color: var(--color-inactive)}
+				.resolutionscale button {width: 16px; height: 10px; position: absolute; right: 1px; border: unset; background-position: center; background-size: 8px 8px; background-repeat: no-repeat;border-radius: 2px;}
+				.resolutionscale button:hover {background-color: var(--bg-color-backdrop);}
+				.resolutionscale button.increment {top: 1px; background-image: url('./../../media/icon/arrow.svg');}
+				.resolutionscale:has(input:disabled) button.increment {background-image: url('./../../media/icon/arrow-inactive.svg')}
+				.resolutionscale button.decrement {top: 11px; background-image: url('./../../media/icon/arrow.svg'); transform: rotate(180deg)}
+				.resolutionscale:has(input:disabled) button.decrement {background-image: url('./../../media/icon/arrow-inactive.svg')}
+				/* type */
 				.type {display: flex;}
 				.source {display: flex; flex-direction: column;}
 				.source div {display: flex; flex-direction: row;}
@@ -78,7 +91,37 @@
 			</section>
 			<section class = 'configuration'>
 				<h2>configuration</h2>
-					<section class = 'input'>
+				<section class = 'model'>
+					<h3>model</h3>
+					<div class = 'runtime'>
+						<div class = 'f11-50'>
+							runtime
+						</div>
+						<select class = 'f11-50'>
+							<option>WebWorker</option>
+						</select>
+					</div>
+					<div class = 'version'>
+						<div class = 'f11-50'>
+							version
+						</div>
+						<select class = 'f11-50'>
+							<option>0.1.0-dev #poc</option>
+						</select>
+					</div>
+					<div class = 'resolutionscale'>
+						<div class = 'f11-50'>
+							resolution scale
+						</div>
+						<div class = 'f11-50 flex row'>
+							<input type = 'text' inputmode = 'numeric' pattern = '[0-9]*' value = '200' disabled class = 'f11-50' >
+							<label>%</label>
+							<button class = 'increment'></button>
+							<button class = 'decrement'></button>
+						</div>
+					</div>
+				</section>
+				<section class = 'input'>
 					<h3>input</h3>
 					<div class = 'type'>
 						<div class = 'f11-50'>
@@ -131,7 +174,6 @@
 			</section>
 		</main>
 <script>
-    // STREAM WEBGUP
 	let sfr
 	if (window.location.protocol !== 'file:') {
 		(async function() {
@@ -170,8 +212,7 @@
 					_isdirty = 1
 					viewbox.stats.rVFC.cpu.frametime = performance.now() - viewbox.stats.rVFC.cpu.delta
 					// _rafID = requestAnimationFrame(draw)
-					if (_source.continues) {_source.element.requestVideoFrameCallback(callback)}
-					
+					if (_source.continues) {_source.element.requestVideoFrameCallback(callback)}		
 				}
 				const draw = async () => { // TODO: .separate pipeline init .add schedule logic for createImageBitmap
 					if(_isdirty || (_source.continues === 0)) {
@@ -370,7 +411,7 @@
 			let _profiler
 			let _settings
 			// modules	
-			const worker = (function() { // non functional debug only
+			const worker = (function() {
 				// todo: move to init use namespace worker as workerobject
 				const workerFN = () => {
 					let ctx
@@ -648,7 +689,6 @@
 			init : async (context) => {
 				let element = (context.target.dataset.handler === 'file') ? new Image() : document.createElement('video')
 				let stream = element instanceof HTMLVideoElement ? 1 : 0
-
 				let mediastream
 				let source = {
 					get element() {return element},
@@ -692,7 +732,6 @@
 		const exec = () => {viewbox.reconstruct()}
 		return {exec, source}
 	})()
-	// document.querySelector('.configuration button').onclick = (event) => demo.source.init(event.target)
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
 	</body>
