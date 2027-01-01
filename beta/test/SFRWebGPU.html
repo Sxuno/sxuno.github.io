@@ -3,6 +3,7 @@
 	<head>
 		<title>SFR WebGPU</title>
 
+		<meta name = 'description' content = 'Spatial Frame Reconstruction, interactive demo'>
 		<meta name = 'author' content = 'Stefan Wienold'>
 		<meta name = 'language' content = 'en'>
 
@@ -58,6 +59,20 @@
 		<script src = './../ONNXProtoBuffer.js'></script>
 	</head>
 	<body>
+        <header id = 'home'>
+			<section id = 'navigation'>
+				<nav id = 'sidemap'>
+					<menu class = 'sidemap'></menu>	
+					<button class = 'menu'></button>
+					<a href = './../../index.html'>home</a>
+				</nav>
+				<nav id = 'settings'>
+					<menu id = 'settings'></menu>
+					<button class = 'menu'></button>
+					<a class = 'inactive' href = '#'>english</a>
+				</nav>
+			</section>
+        </header>
 		<main>
 			<h1><a href = './../spatial-frame-reconstruction.html'>Spatial Frame Reconstruction</a><br/><label>Demo</label></h1>
 			<section class = 'viewbox'>
@@ -98,7 +113,7 @@
 							runtime
 						</div>
 						<select class = 'f11-50'>
-							<option>WebWorker</option>
+							<option>WebGPU</option>
 						</select>
 					</div>
 					<div class = 'version'>
@@ -170,7 +185,8 @@
 				</section>
 			</section>
 			<section class = 'exec'>
-				<button>reconstruct</button>
+				<button>reconstruct *</button>
+				<label><i>*input is processed strictly local.</i></label>
 			</section>
 		</main>
 <script>
@@ -794,5 +810,23 @@
 	})()
 	document.querySelector('.exec button').onclick = (event) => demo.exec()
 </script>
+		<footer>
+			<nav>
+				<menu></menu>
+				<input type = 'text'>
+				<label>console</label>
+			</nav>
+			<nav>
+				<menu></menu>
+				<a href = 'https://github.com/Sxuno' target = '_blank' rel = 'noopener noreferrer'>@sxuno</a>
+				<label>copyright by</label>
+			</nav>
+			<nav class = 'event GPUEnabled'>
+				<menu></menu>
+				<button></button>
+				<label>webgpu</label>
+				<p></p>		
+			</nav>
+		</footer>
 	</body>
 </html>
