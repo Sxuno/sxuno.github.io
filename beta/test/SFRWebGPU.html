@@ -190,7 +190,8 @@
 			</section>
 		</main>
 <script>
-	let sfr
+	let _runtime = 'webgpu' // scopehack
+	let sfr // move to demo model?
 	if (window.location.protocol !== 'file:') {
 		(async function() {
 			let response = await fetch('./../../project/spatial-frame-reconstruction/download/sfr-model.onnx')
@@ -209,7 +210,7 @@
 		let _metadata // current : render transform
 		let _stats // current : profiler stats
 		let _frame
-		const runtime = (function() {
+		const runtime = (function() { // TODO : ensure execution model && make config runtime authoritive
 			const canvas2d = (function() {
 				let _isdirty
 				let _rafID
@@ -226,7 +227,7 @@
 					_source.element.requestVideoFrameCallback(callback)
 				}
 				const draw = () => {
-					if(_isdirty || (_source.continues === 0)) {
+					if(_isdirty || (_source.continues === 0)) { // cache metadata? as metabuffer?
 						let now = performance.now()
 						viewbox.stats.rAF.cpu.framedelta = now - viewbox.stats.rAF.cpu.delta
 						viewbox.stats.rAF.cpu.delta = now
@@ -269,7 +270,7 @@
 				})
 				return {draw, callback, stop}
 			})()
-			const webgl = (function() {}) // placeholder
+			const webgl = (function() {})() // placeholder
 			const webgpu = (function() {
 				let _adapter
 				let _device
@@ -666,7 +667,7 @@
 				if(_viewbox.children[_viewbox.children.length-1] !== _rendertarget) {
 					_viewbox.append(_rendertarget)
 					profiler.display()
-					_size = _viewbox.clientWidth // calc from client height instead? cause of titelbar
+					_size = _viewbox.clientWidth // update to support inDocument fullscreen
 					_rendertarget.width = _size
 					_rendertarget.height = _size * (9/16)
 					_context = _context ? _context : _rendertarget.getContext('webgpu')
@@ -683,6 +684,7 @@
 					1.0, // scale
 				])
 				_frame = null
+				// deferre to runtime.init() lodhandler? to ensure context? and allow dynamic switching?
 				requestAnimationFrame(runtime.webgpu.draw)
 				if(_source.continues) {	
 					_source.element.requestVideoFrameCallback(runtime.webgpu.callback)
@@ -692,8 +694,8 @@
 		})()
 		return {init, reconstruct, runtime, profiler, settings, stats}
 	})()
-	let _runtime = 'webgpu' // placeholder
 	const demo = (function() {
+		const model = (function() {})() // placeholder
 		const input = (function() {
 			let _input
 			const type = (function() {
@@ -761,7 +763,7 @@
 				return loadhandler
 			})()
 		})()		
-		const source = {
+		const source = { // move to demo.input
 			init : async (context) => {
 				let element = (context.target.dataset.handler === 'file') ? new Image() : document.createElement('video')
 				let stream = element instanceof HTMLVideoElement ? 1 : 0
