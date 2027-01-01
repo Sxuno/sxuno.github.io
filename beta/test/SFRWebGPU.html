@@ -194,6 +194,66 @@
 		let _stats // current : profiler stats
 		let _frame
 		const runtime = (function() {
+			const canvas2d = (function() {
+				let _isdirty
+				let _rafID
+				const stop = () => {
+					cancelAnimationFrame(_rafID)
+				}
+				const callback = () => {
+					let now = performance.now()
+					viewbox.stats.rVFC.cpu.framedelta = now - viewbox.stats.rVFC.cpu.delta
+					viewbox.stats.rVFC.cpu.delta = now
+					viewbox.stats.rVFC.fps = 1 / ( viewbox.stats.rVFC.cpu.framedelta / 1000)
+					_isdirty = 1
+					viewbox.stats.rVFC.cpu.frametime = performance.now() - viewbox.stats.rVFC.cpu.delta
+					_source.element.requestVideoFrameCallback(callback)
+				}
+				const draw = () => {
+					if(_isdirty || (_source.continues === 0)) {
+						let now = performance.now()
+						viewbox.stats.rAF.cpu.framedelta = now - viewbox.stats.rAF.cpu.delta
+						viewbox.stats.rAF.cpu.delta = now
+						viewbox.stats.rAF.fps = 1 / ( viewbox.stats.rAF.cpu.framedelta / 1000)
+						let scale = (Math.min(_context.canvas.width / _source.width, _context.canvas.height / _source.height)) * _metadata[7]
+						let renderWidth = _source.width * scale
+						let renderHeight = _source.height * scale
+						let offsetX = (_context.canvas.width - renderWidth) * 0.5 - (_metadata[4] * renderWidth)
+						let offsetY = (_context.canvas.height - renderHeight) * 0.5 - (_metadata[5] * renderHeight)
+						if(_source.continues || !_frame) {
+							_frame?.close()
+							_frame = new VideoFrame(_source.element, {timestamp: performance.now() * 1000})
+						}
+						_context.clearRect(0,0,_context.canvas.width,_context.canvas.height)
+						if(_metadata[6] === -1) {
+							_context.drawImage(_frame, offsetX, offsetY, renderWidth, renderHeight)
+						} else {
+							let uvx = _metadata[6]
+							let srcSplit = _source.width * uvx
+							let dstSplit = renderWidth * uvx
+							_context.drawImage(_frame, 
+								0, 0, srcSplit, _source.height,
+								offsetX, offsetY, dstSplit, renderHeight)
+							_context.filter = 'saturate(0%)'
+							_context.drawImage(_frame,
+								srcSplit, 0, _source.width - srcSplit, _source.height,
+								offsetX + dstSplit, offsetY, renderWidth - dstSplit, renderHeight)
+							_context.filter = 'none'
+						}
+						viewbox.stats.rAF.cpu.frametime = performance.now() - viewbox.stats.rAF.cpu.delta
+						_isdirty = 0
+					}
+					if (_source.continues) {
+						_rafID = requestAnimationFrame(draw)
+					}
+				}
+				const init = (function() {
+					async function loadhandler() {console.info('webworker loadhandler')}
+					return loadhandler
+				})
+				return {draw, callback, stop}
+			})()
+			const webgl = (function() {}) // placeholder
 			const webgpu = (function() {
 				let _adapter
 				let _device
@@ -366,7 +426,7 @@
 				})()
 				return {init, draw, callback, stop}
 			})()
-			return {webgpu}
+			return {canvas2d, webgpu}
 		})()
 		const settings = (function() {
 			let _menu = document.querySelector('.settings menu')
